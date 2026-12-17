@@ -1,0 +1,40 @@
+import { useCallback, useEffect, useState } from 'react';
+import api, { getErrorMessage } from '../api';
+
+export default function Categories() {
+  const [categories, setCategories] = useState([]);
+  const [form, setForm] = useState({ name: '', description: '' });
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const load = useCallback(async () => {
+    try { const { data } = await api.get('/categories'); setCategories(data.data); }
+    catch (err) { setError(getErrorMessage(err)); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const create = async (event) => {
+    event.preventDefault(); setError(''); setNotice('');
+    try {
+      await api.post('/categories', form); setForm({ name: '', description: '' });
+      setNotice('Kategori berhasil ditambahkan.'); await load();
+    } catch (err) { setError(getErrorMessage(err)); }
+  };
+  const toggle = async (category) => {
+    try {
+      await api.patch(`/categories/${category.id}`, { is_active: !category.is_active });
+      setNotice('Status kategori diperbarui.'); await load();
+    } catch (err) { setError(getErrorMessage(err)); }
+  };
+  return <div>
+    <div className="mb-7"><p className="text-sm text-slate-500">Administrasi</p><h1 className="page-title">Master kategori</h1><p className="mt-1 text-sm text-slate-500">Kategori aktif tersedia pada formulir dan filter tiket.</p></div>
+    {error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}{notice && <div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</div>}
+    <form onSubmit={create} className="surface-card mb-5 grid gap-4 sm:grid-cols-2">
+      <label className="field-label">Nama kategori<input className="field-input" maxLength={100} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+      <label className="field-label">Deskripsi<input className="field-input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+      <div className="sm:col-span-2"><button className="primary-button">＋ Tambah kategori</button></div>
+    </form>
+    <section className="surface-card divide-y divide-slate-100">
+      {categories.map((category) => <div key={category.id} className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"><div><p className="font-semibold text-ink">{category.name}</p><p className="mt-1 text-sm text-slate-500">{category.description || 'Tanpa deskripsi'}</p></div><button className="secondary-button !py-2" onClick={() => toggle(category)}>{category.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button></div>)}
+      {!categories.length && <p className="text-sm text-slate-400">Belum ada kategori.</p>}
+    </section>
+  </div>;
+}

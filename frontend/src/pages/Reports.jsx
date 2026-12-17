@@ -1,0 +1,32 @@
+import { useEffect, useState } from 'react';
+import api, { getErrorMessage } from '../api';
+import { StatusBadge } from './Dashboard';
+
+export default function Reports() {
+  const [report, setReport] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    Promise.all([api.get('/reports/tickets'), api.get('/reports/statistics')])
+      .then(([rows, summary]) => { setReport(rows.data.data); setStats(summary.data.data); })
+      .catch((err) => setError(getErrorMessage(err)));
+  }, []);
+  const download = async () => {
+    setBusy(true); setError('');
+    try {
+      const { data } = await api.get('/reports/export', { responseType: 'blob' });
+      const url = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url; link.download = `laporan-tiket-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+    } catch (err) { setError(getErrorMessage(err)); }
+    finally { setBusy(false); }
+  };
+  return <div>
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-slate-500">Administrasi</p><h1 className="page-title">Laporan tiket</h1><p className="mt-1 text-sm text-slate-500">Ringkasan dan data seluruh tiket PT XYZ.</p></div><button disabled={busy} onClick={download} className="primary-button">⇩ {busy ? 'Menyiapkan Excel...' : 'Download Excel (.xlsx)'}</button></div>
+    {error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+    <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[['Total tiket', stats?.total], ['Aktif', stats?.active], ['Terselesaikan', stats?.resolved], ['Ditutup', stats?.closed]].map(([label, value]) => <div key={label} className="surface-card"><p className="text-sm text-slate-500">{label}</p><p className="mt-3 text-3xl font-bold text-ink">{value ?? '—'}</p></div>)}</div>
+    <section className="surface-card"><div className="mb-5"><h2 className="section-title">Data tiket</h2><p className="mt-1 text-xs text-slate-400">{report.length} tiket tercatat</p></div><div className="overflow-x-auto"><table className="w-full min-w-[740px] text-left text-sm"><thead><tr className="border-b border-slate-100 text-xs uppercase text-slate-400"><th className="pb-3">Nomor</th><th className="pb-3">Subjek</th><th className="pb-3">Jenis</th><th className="pb-3">Pemohon</th><th className="pb-3">Status</th><th className="pb-3">Tanggal</th></tr></thead><tbody>{report.map((t) => <tr key={t.ticket_number} className="border-b border-slate-50 last:border-0"><td className="py-4 font-medium text-brand">{t.ticket_number}</td><td className="py-4 font-semibold text-ink">{t.subject}</td><td className="py-4 capitalize text-slate-600">{t.ticket_type}</td><td className="py-4 text-slate-600">{t.creator_name || '—'}</td><td className="py-4"><StatusBadge status={t.status} /></td><td className="py-4 text-slate-500">{new Date(t.created_at).toLocaleDateString('id-ID')}</td></tr>)}</tbody></table></div></section>
+  </div>;
+}
