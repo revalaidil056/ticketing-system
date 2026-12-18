@@ -4,10 +4,11 @@ import api, { getErrorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 import FilterPopover from '../components/FilterPopover';
 import { TicketTable } from './Dashboard';
+import { ArrowLeft, ArrowRight, MessageSquare, RotateCcw, Search, X } from '../components/Icons';
 
 const filterKeys = ['search', 'status', 'priority', 'type', 'category_id', 'assigned_to', 'date_from', 'date_to', 'overdue', 'needs_reply', 'sort'];
 const initialFilters = {
-  search: '', status: 'Open', priority: '', type: '', category_id: '',
+  search: '', status: '', priority: '', type: '', category_id: '',
   assigned_to: '', date_from: '', date_to: '', overdue: '', needs_reply: '', sort: ''
 };
 const agentViewDefaults = {
@@ -18,7 +19,7 @@ const agentViewDefaults = {
 };
 const agentViewLabels = {
   mine: ['Tugas Saya', 'Tiket aktif yang sudah ditugaskan kepada Anda.'],
-  queue: ['Antrean Tiket', 'Tiket Open dan In Progress yang dapat dipantau; buka detail atau menu Percakapan untuk menindaklanjuti dan membalas pelapor.'],
+  queue: ['Pantauan Tim (Semua Aktif)', 'Tiket Open dan In Progress yang dapat dipantau; buka detail atau menu Percakapan untuk menindaklanjuti dan membalas pelapor.'],
   overdue: ['Melewati SLA', 'Tiket aktif yang sudah melewati batas waktu SLA.'],
   archive: ['Selesai / Arsip', 'Riwayat tiket berstatus Resolved atau Closed.']
 };
@@ -26,7 +27,9 @@ const agentViewLabels = {
 function readFilters(params, isAgent, isAdminQueue = false) {
   const defaults = isAgent
     ? { ...initialFilters, status: '', ...(agentViewDefaults[params.get('view')] || agentViewDefaults.queue) }
-    : isAdminQueue ? { ...initialFilters, status: 'active' } : initialFilters;
+    : isAdminQueue
+      ? { ...initialFilters, status: 'active' }
+      : { ...initialFilters, status: '', ...(params.get('view') === 'overdue' ? { overdue: 'true' } : {}) };
   return Object.fromEntries(filterKeys.map((key) => [key, params.has(key) ? params.get(key) : defaults[key]]));
 }
 
@@ -48,6 +51,7 @@ export default function Tickets() {
   const staff = ['admin', 'agent'].includes(user.role);
   const isAgent = user.role === 'agent';
   const isAdminQueue = user.role === 'admin' && searchParams.get('view') === 'queue';
+  const isAdminOverdue = user.role === 'admin' && searchParams.get('view') === 'overdue';
   const queryString = searchParams.toString();
   const view = isAgent ? (searchParams.get('view') || 'queue') : isAdminQueue ? 'queue' : '';
   const [tickets, setTickets] = useState([]);
@@ -90,6 +94,24 @@ export default function Tickets() {
     setFilters(defaults);
     setPage(1);
     setSearchParams(params, { replace: true });
+  };
+
+  const changeTab = (nextView, status, assignedTo) => {
+    const params = new URLSearchParams(searchParams);
+    params.delete('page');
+    params.delete('view');
+    if (isAgent) {
+      params.set('view', nextView);
+      params.set('status', 'active');
+      if (assignedTo) params.set('assigned_to', assignedTo);
+      else params.delete('assigned_to');
+    } else {
+      if (nextView === 'queue') params.set('view', 'queue');
+      if (status) params.set('status', status);
+      else params.delete('status');
+    }
+    setPage(1);
+    setSearchParams(params);
   };
 
   const setPageInUrl = (nextPage) => {
@@ -160,9 +182,11 @@ export default function Tickets() {
 
   const [title, subtitle] = isAgent
     ? agentViewLabels[view] || agentViewLabels.queue
+    : isAdminOverdue
+      ? ['Melewati SLA', 'Tiket aktif yang sudah melewati batas waktu SLA.']
     : isAdminQueue
-      ? ['Antrean Tiket', 'Tiket Open dan In Progress yang dapat dipantau; buka detail atau menu Percakapan untuk menindaklanjuti dan membalas pelapor.']
-      : ['Riwayat tiket', 'Filter dan cari tiket; halaman awal menampilkan status Open.'];
+      ? ['Tiket aktif', 'Tiket dengan status Open dan In Progress.']
+      : ['Semua Tiket', 'Filter dan cari tiket dari seluruh status.'];
   const defaultFilters = readDefaultFilters(searchParams, isAgent, isAdminQueue);
   const filterLabels = {
     status: 'Status',
@@ -196,9 +220,34 @@ export default function Tickets() {
       <div><p className="text-sm text-slate-500">{isAgent ? 'Operasional teknisi' : 'Daftar layanan'}</p><h1 className="page-title">{title}</h1><p className="mt-1 text-sm text-slate-500">{subtitle}</p></div>
     </div>
     <section className="surface-card">
+      {((isAgent && ['mine', 'queue'].includes(view)) || (user.role === 'admin' && !isAdminOverdue)) && <div className="mb-4 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Tampilan tiket">
+        {isAgent ? <>
+          {[
+            ['mine', 'Tugas Saya'],
+            ['queue', 'Pantauan Tim (Semua Aktif)']
+          ].map(([tabView, label]) => <button key={tabView} type="button" role="tab" aria-selected={view === tabView} onClick={() => changeTab(tabView, 'active', tabView === 'mine' ? 'me' : '')} className={`rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${view === tabView ? 'bg-white text-[#07213E] shadow-sm' : 'text-slate-600 hover:text-[#07213E]'}`}>{label}</button>)}
+        </> : <>
+          {[
+            ['all', 'Semua'],
+            ['active', 'Aktif (Open/In Progress)'],
+            ['Resolved', 'Resolved'],
+            ['Closed', 'Selesai / Arsip']
+          ].map(([tabStatus, label]) => {
+            const selected = tabStatus === 'all'
+              ? !searchParams.has('status') && !isAdminQueue
+              : tabStatus === 'active'
+                ? filters.status === 'active'
+                : filters.status === tabStatus;
+            return <button key={tabStatus} type="button" role="tab" aria-selected={selected} onClick={() => changeTab(tabStatus === 'active' ? 'queue' : '', tabStatus === 'all' ? '' : tabStatus, '')} className={`rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${selected ? 'bg-white text-[#07213E] shadow-sm' : 'text-slate-600 hover:text-[#07213E]'}`}>{label}</button>;
+          })}
+        </>}
+      </div>}
       <div className="relative z-20 mb-5 overflow-visible">
-        <div className="flex items-center gap-3 overflow-visible">
-          <input aria-label="Cari tiket" className="field-input !mt-0 max-w-sm flex-1" placeholder="Nomor, subjek, deskripsi..." value={filters.search} onChange={setFilter('search')} />
+        <div className="flex flex-wrap items-center gap-2.5 overflow-visible">
+          <div className="relative max-w-sm flex-1 min-w-[200px]">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input aria-label="Cari tiket" className="field-input !mt-0 pl-9" placeholder="Nomor, subjek, deskripsi..." value={filters.search} onChange={setFilter('search')} />
+          </div>
           {staff && <FilterPopover activeCount={filterChips.length} onReset={resetFilters}>
             <label className="filter-field-label">Status
               <select className="field-input !mt-0" value={filters.status} onChange={setFilter('status')}>
@@ -235,29 +284,29 @@ export default function Tickets() {
             type="button"
             aria-pressed={filters.needs_reply === 'true'}
             onClick={() => updateFilter('needs_reply', filters.needs_reply === 'true' ? '' : 'true')}
-            className={`inline-flex h-10 shrink-0 items-center rounded-xl border px-3 text-xs font-semibold transition ${filters.needs_reply === 'true' ? 'border-brand bg-brand-tint text-brand' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
-          >Menunggu Balasan <span className="num-tabular ml-1">({needsReplyCount})</span></button>}
+            className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B] ${filters.needs_reply === 'true' ? 'border-[#07213E] bg-[#07213E] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
+          ><MessageSquare size={14} />Menunggu Balasan <span className="num-tabular">({needsReplyCount})</span></button>}
           {staff && <select aria-label="Urutkan tiket" className="field-input !mt-0 h-10 w-auto min-w-0 max-w-44 shrink" value={filters.sort} onChange={setFilter('sort')}>
             <option value="">Urutan terbaru</option>
             <option value="reply_desc">Balasan terbaru</option>
           </select>}
-          {hasActiveFilters && <button type="button" onClick={resetFilters} className="shrink-0 text-sm font-semibold text-slate-500 hover:text-ink">Reset</button>}
+          {hasActiveFilters && <button type="button" onClick={resetFilters} className="btn-secondary shrink-0 px-3 text-xs"><RotateCcw size={14} />Reset</button>}
         </div>
         {filterChips.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2">
-          {filterChips.map(({ key, label }) => <span key={key} className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-tint py-1 pl-3 pr-1 text-xs font-semibold text-brand">
+          {filterChips.map(({ key, label }) => <span key={key} className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-tint py-1 pl-3 pr-1.5 text-xs font-semibold text-[#07213E]">
             <span className="truncate">{label}</span>
-            <button type="button" aria-label={`Hapus filter ${filterLabels[key]}`} onClick={() => updateFilter(key, defaultFilters[key])} className="rounded-full px-1.5 py-0.5 text-brand hover:bg-brand/15">×</button>
+            <button type="button" aria-label={`Hapus filter ${filterLabels[key]}`} onClick={() => updateFilter(key, defaultFilters[key])} className="grid h-4 w-4 place-items-center rounded-full text-[#07213E] hover:bg-[#07213E]/15"><X size={12} /></button>
           </span>)}
-          <button type="button" onClick={resetFilters} className="text-xs font-semibold text-slate-600 underline-offset-2 hover:text-brand hover:underline">Reset semua</button>
+          <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 underline-offset-2 hover:text-brand hover:underline"><RotateCcw size={12} />Reset semua</button>
         </div>}
       </div>
       {error && <div role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-      <TicketTable tickets={tickets} admin={user.role === 'admin'} />
+      <TicketTable tickets={tickets} admin={user.role === 'admin'} showAssignee={isAgent && view === 'queue'} />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <p className="num-tabular text-sm text-slate-600">{pagination.total} tiket · Halaman {page} dari {Math.max(pagination.totalPages, 1)}</p>
         <div className="flex gap-2">
-          <button className="secondary-button" disabled={page <= 1} onClick={() => setPageInUrl(page - 1)}>Sebelumnya</button>
-          <button className="secondary-button" disabled={!pagination.totalPages || page >= pagination.totalPages} onClick={() => setPageInUrl(page + 1)}>Berikutnya</button>
+          <button className="secondary-button" disabled={page <= 1} onClick={() => setPageInUrl(page - 1)}><ArrowLeft size={15} />Sebelumnya</button>
+          <button className="secondary-button" disabled={!pagination.totalPages || page >= pagination.totalPages} onClick={() => setPageInUrl(page + 1)}>Berikutnya<ArrowRight size={15} /></button>
         </div>
       </div>
     </section>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import api, { getErrorMessage } from '../api';
+import { Loader2, Save } from '../components/Icons';
 
 export default function ChangePassword({ embedded = false }) {
   const [form, setForm] = useState({ current_password: '', new_password: '', confirm_password: '' });
@@ -17,6 +18,6 @@ export default function ChangePassword({ embedded = false }) {
     <label className="field-label">Password saat ini<input className="field-input" type="password" required value={form.current_password} onChange={(e) => setForm({ ...form, current_password: e.target.value })} /></label>
     <label className="field-label">Password baru<input className="field-input" type="password" required minLength={8} value={form.new_password} onChange={(e) => setForm({ ...form, new_password: e.target.value })} /></label>
     <label className="field-label">Konfirmasi password baru<input className="field-input" type="password" required minLength={8} value={form.confirm_password} onChange={(e) => setForm({ ...form, confirm_password: e.target.value })} /></label>
-    <button disabled={busy} className="primary-button">{busy ? 'Menyimpan...' : 'Perbarui password'}</button>
+    <button disabled={busy} className="primary-button">{busy ? <Loader2 size={16} /> : <Save size={16} />}{busy ? 'Menyimpan...' : 'Perbarui password'}</button>
   </form></div>;
 }

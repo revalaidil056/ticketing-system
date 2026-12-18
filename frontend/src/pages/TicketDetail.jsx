@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
 import { StatusBadge } from './Dashboard';
 import { useAuth } from '../context/AuthContext';
+import { AlertTriangle, ArrowLeft, Download, Loader2, Lock, Save, Send } from '../components/Icons';
 
 const fileTypes = '.png,.jpg,.jpeg,.webp,.pdf';
 const actionLabels = {
@@ -37,6 +38,7 @@ export default function TicketDetail() {
   const [updateError, setUpdateError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const fileInputRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -86,6 +88,7 @@ export default function TicketDetail() {
     try {
       await api.post(`/tickets/${id}/comments`, data);
       setCommentBody(''); setCommentFile(null); setInternalNote(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setNotice('Balasan berhasil dikirim.'); await load();
     } catch (err) { setError(getErrorMessage(err)); }
     finally { setBusy(false); }
@@ -121,15 +124,14 @@ export default function TicketDetail() {
   };
 
   if (error && !ticket) return <div role="alert" className="mx-auto max-w-2xl surface-card border-red-200 bg-red-50/40">
-    <h1 className="text-base font-bold text-red-900">Gagal memuat tiket</h1>
-    <p className="mt-1 text-sm text-red-800">{error}</p>
-    <Link to="/tickets" className="secondary-button mt-4">← Kembali ke daftar tiket</Link>
+    <div className="flex items-start gap-2.5"><AlertTriangle size={20} className="mt-0.5 shrink-0 text-red-600" /><div><h1 className="text-base font-bold text-red-900">Gagal memuat tiket</h1><p className="mt-1 text-sm text-red-800">{error}</p></div></div>
+    <Link to="/tickets" className="btn-secondary mt-4"><ArrowLeft size={16} />Kembali ke daftar tiket</Link>
   </div>;
   if (!ticket) return <div className="surface-card text-sm text-slate-600">Memuat detail tiket...</div>;
   const description = ticket.ticket_type === 'request' ? ticket.detail_permintaan : ticket.deskripsi_gangguan || ticket.description;
 
   return <div className="mx-auto max-w-5xl">
-    <Link to="/tickets" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-brand">← Kembali ke riwayat</Link>
+    <Link to="/tickets" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-brand"><ArrowLeft size={15} />Kembali ke riwayat</Link>
     <div className="surface-card mt-4">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
         <div><p className="text-xs font-semibold uppercase tracking-wider text-brand"><span className="code-ticket">{ticket.ticket_number}</span> · {ticket.ticket_type}</p><h1 className="mt-2 text-2xl font-bold text-ink">{ticket.subject}</h1><p className="num-tabular mt-2 text-sm text-slate-600">Dibuat {new Date(ticket.created_at).toLocaleString('id-ID')} oleh {ticket.creator_name || user.name}</p>{ticket.parent_ticket_id && ticket.parent_ticket_number && <Link to={`/tickets/${ticket.parent_ticket_id}`} className="mt-3 inline-flex rounded-full bg-brand-tint px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand/15">Lanjutan dari <span className="code-ticket ml-1">{ticket.parent_ticket_number}</span></Link>}</div>
@@ -158,13 +160,13 @@ export default function TicketDetail() {
               <span className="block">PIC (agent)</span>
               <div aria-disabled="true" className="mt-2 flex h-10 cursor-not-allowed items-center justify-between gap-2 rounded-xl border border-slate-300 bg-slate-100 px-3 text-sm font-medium text-slate-700">
                 <span className="truncate">{ticket.assigned_name || 'Belum ditentukan'}</span>
-                <span className="shrink-0 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">Terkunci</span>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600"><Lock size={11} />Terkunci</span>
               </div>
               <span className="mt-1 block text-xs font-normal text-slate-500">Hanya dapat diubah oleh Admin</span>
             </div>}
         {updates.status === 'Open' && ['Resolved', 'Closed'].includes(ticket.status) && <label className="field-label sm:col-span-2">Alasan reopen<textarea className="field-input" required value={updates.reopen_reason || ''} onChange={(e) => setUpdates({ ...updates, reopen_reason: e.target.value })} /></label>}
         <label className="field-label sm:col-span-2">Catatan solusi (opsional)<textarea className="field-input" value={updates.solution_note || ''} onChange={(e) => setUpdates({ ...updates, solution_note: e.target.value })} /></label>
-        <div className="sm:col-span-2 lg:col-span-3"><button disabled={busy} className="primary-button">{busy ? 'Menyimpan...' : 'Simpan perubahan'}</button></div>
+        <div className="sm:col-span-2 lg:col-span-3"><button disabled={busy} className="primary-button">{busy ? <Loader2 size={16} /> : <Save size={16} />}{busy ? 'Menyimpan...' : 'Simpan perubahan'}</button></div>
       </form>}
 
       <section className="border-b border-slate-100 py-6">
@@ -182,7 +184,7 @@ export default function TicketDetail() {
           {notice && <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
           <label className="field-label">Tulis balasan<textarea className="field-input min-h-24 resize-y" maxLength={10000} value={commentBody} onChange={(e) => setCommentBody(e.target.value)} placeholder="Tambahkan informasi atau balasan..." /></label>
           {isStaff && <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={internalNote} onChange={(e) => setInternalNote(e.target.checked)} /> Internal note (hanya terlihat oleh petugas)</label>}
-          <div className="flex flex-wrap items-center justify-between gap-3"><label className="text-sm text-slate-700">Lampiran<input className="ml-2 max-w-56 text-xs" type="file" accept={fileTypes} onChange={(e) => setCommentFile(e.target.files?.[0] || null)} /><span className="ml-2 text-xs text-slate-500">maks. 5 MB</span></label><button disabled={busy} className="primary-button">{busy ? 'Mengirim...' : 'Kirim balasan'}</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><label className="text-sm text-slate-700">Lampiran<input ref={fileInputRef} className="ml-2 max-w-56 text-xs" type="file" accept={fileTypes} onChange={(e) => setCommentFile(e.target.files?.[0] || null)} /><span className="ml-2 text-xs text-slate-500">maks. 5 MB</span></label><button disabled={busy} className="primary-button">{busy ? <Loader2 size={16} /> : <Send size={16} />}{busy ? 'Mengirim...' : 'Kirim balasan'}</button></div>
         </form>
       </section>
 
@@ -204,5 +206,5 @@ function Info({ label, value, tabular = false }) { return <div><p className="tex
 
 function AttachmentList({ items, onDownload }) {
   if (!items.length) return null;
-  return <ul className="mt-3 space-y-2">{items.map((item) => <li key={item.id}><button type="button" className="text-left text-sm font-medium text-brand hover:underline" onClick={() => onDownload(item)}>⇩ {item.original_name} <span className="num-tabular font-normal text-slate-500">({Math.ceil(item.size_bytes / 1024)} KB)</span></button></li>)}</ul>;
+  return <ul className="mt-3 space-y-2">{items.map((item) => <li key={item.id}><button type="button" className="inline-flex items-center gap-1.5 text-left text-sm font-medium text-brand hover:underline" onClick={() => onDownload(item)}><Download size={14} />{item.original_name} <span className="num-tabular font-normal text-slate-500">({Math.ceil(item.size_bytes / 1024)} KB)</span></button></li>)}</ul>;
 }

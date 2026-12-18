@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { AlertTriangle, Archive, CheckCircle2, Clock, Eye, Inbox, Ticket } from '../components/Icons';
 
-const statIcons = ['▤', '◷', '⚙', '✓', '×', '!'];
+const statIcons = [Ticket, Inbox, Clock, CheckCircle2, Archive, AlertTriangle];
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -43,7 +44,8 @@ export default function Dashboard() {
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">{cards.map(([label, count, detail], i) => {
       const overdue = label === 'Melewati SLA';
       const working = label === 'Sedang ditangani' || label === 'Sedang Dikerjakan' || label === 'In Progress';
-      return <div key={label} className="surface-card flex items-center justify-between"><div><p className="text-sm font-medium text-slate-600">{label}</p>{detail && <p className="mt-0.5 text-xs text-slate-500">{detail}</p>}<p className="num-tabular mt-3 text-3xl font-bold text-ink">{count}</p></div><span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl text-lg ${overdue && count ? 'bg-red-50 text-red-700' : working ? 'bg-amber-50 text-amber-700' : 'bg-brand-tint text-brand'}`}>{statIcons[i % statIcons.length]}</span></div>;
+      const StatIcon = statIcons[i % statIcons.length];
+      return <div key={label} className="surface-card flex items-center justify-between"><div><p className="text-sm font-medium text-slate-600">{label}</p>{detail && <p className="mt-0.5 text-xs text-slate-500">{detail}</p>}<p className="num-tabular mt-3 text-3xl font-bold text-ink">{count}</p></div><span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${overdue && count ? 'bg-red-50 text-red-700' : working ? 'bg-amber-50 text-amber-800' : 'bg-brand-tint text-[#07213E]'}`}><StatIcon size={20} /></span></div>;
     })}    </div>
     {isAdmin && <section className="surface-card mt-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -65,20 +67,23 @@ export default function Dashboard() {
   </div>;
 }
 
-export function TicketTable({ tickets, admin = false, onStatusChange }) {
+export function TicketTable({ tickets, admin = false, showAssignee = false, onStatusChange }) {
   if (!tickets.length) return <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 py-12 text-center"><p className="font-semibold text-ink">Belum ada tiket</p><p className="mt-1 text-sm text-slate-500">Tiket yang dibuat akan muncul di sini.</p></div>;
   return <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm">
-    <thead><tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
-      <th className="pb-3 pr-4">Nomor / Subjek</th>
-      {admin ? <><th className="pb-3 pr-4">PIC / Teknisi</th><th className="pb-3 pr-4">Pemohon</th></> : <th className="pb-3 pr-4">Pemohon</th>}
-      <th className="pb-3 pr-4">Jenis / Kategori</th><th className="pb-3 pr-4">Status</th><th className="pb-3 pr-4">Batas SLA</th><th className="pb-3">Aksi</th>
+    <thead><tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+      <th className="py-2.5 pl-3 pr-4">Nomor / Subjek</th>
+      {admin || showAssignee ? <th className="py-2.5 pr-4">PIC / TEKNISI</th> : null}
+      {!admin && <th className="py-2.5 pr-4">Pemohon</th>}
+      {admin && <th className="py-2.5 pr-4">Pemohon</th>}
+      <th className="py-2.5 pr-4">Jenis / Kategori</th><th className="py-2.5 pr-4">Status</th><th className="py-2.5 pr-4">Batas SLA</th><th className="py-2.5 pr-3">Aksi</th>
     </tr></thead>
-    <tbody>{tickets.map((ticket) => <tr key={ticket.id} className={`border-b border-slate-100 transition hover:bg-slate-50/70 last:border-0 ${ticket.needs_reply ? 'border-l-4 border-l-[#DCA83B]' : ''}`}>
-      <td className="py-3.5 pr-4"><Link to={`/tickets/${ticket.id}`} className="font-semibold text-ink hover:text-brand">{ticket.subject}</Link><p className="mt-1 text-xs text-slate-500"><span className="code-ticket">{ticket.ticket_number}</span>{ticket.needs_reply && <span className="ml-2 rounded-full bg-[#07213E] px-2 py-0.5 text-[10px] font-semibold text-white">Balasan pelapor</span>}{ticket.overdue && <span className="ml-2 font-semibold text-red-700">Overdue</span>}{ticket.last_public_comment_at && <time className="num-tabular ml-2 whitespace-nowrap text-[11px] text-slate-500">Pesan {new Date(ticket.last_public_comment_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</time>}</p></td>
+    <tbody className="divide-y divide-slate-100">{tickets.map((ticket) => <tr key={ticket.id} className={`transition hover:bg-slate-50/70 ${ticket.needs_reply ? 'border-l-4 border-l-[#DCA83B]' : ''}`}>
+      <td className="py-3.5 pl-3 pr-4"><Link to={`/tickets/${ticket.id}`} className="font-semibold text-ink hover:text-[#07213E]">{ticket.subject}</Link><p className="mt-1 text-xs text-slate-500"><span className="code-ticket">{ticket.ticket_number}</span>{ticket.needs_reply && <span className="ml-2 rounded-full bg-[#DCA83B] px-2 py-0.5 text-[10px] font-bold text-[#07213E]">Balasan pelapor</span>}{ticket.overdue && <span className="ml-2 font-semibold text-red-700">Overdue</span>}{ticket.last_public_comment_at && <time className="num-tabular ml-2 whitespace-nowrap text-[11px] text-slate-500">Pesan {new Date(ticket.last_public_comment_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</time>}</p></td>
+      {(admin || showAssignee) && <td className="py-3.5 pr-4">{ticket.assigned_name ? <span className="rounded-full bg-brand-tint px-2.5 py-1 text-xs font-semibold text-[#07213E]">{ticket.assigned_name}</span> : <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Belum ditugaskan</span>}</td>}
       {!admin && <td className="py-3.5 pr-4 text-slate-700">{ticket.creator_name || ticket.reporter_name || '—'}</td>}
-      {admin && <><td className="py-3.5 pr-4">{ticket.assigned_name ? <span className="rounded-full bg-brand-tint px-2.5 py-1 text-xs font-semibold text-brand">{ticket.assigned_name}</span> : <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Belum ditugaskan</span>}</td><td className="py-3.5 pr-4 text-slate-700">{ticket.creator_name || ticket.reporter_name || '—'}</td></>}
+      {admin && <td className="py-3.5 pr-4 text-slate-700">{ticket.creator_name || ticket.reporter_name || '—'}</td>}
       <td className="py-3.5 pr-4 capitalize text-slate-700">{ticket.ticket_type}<p className="mt-1 text-xs text-slate-500">{ticket.category_name || '—'}</p></td><td className="py-3.5 pr-4"><StatusBadge status={ticket.status} /></td>
-      <td className="num-tabular py-3.5 pr-4 whitespace-nowrap text-slate-600">{ticket.due_at ? new Date(ticket.due_at).toLocaleDateString('id-ID') : '—'}</td><td className="py-3.5"><Link to={`/tickets/${ticket.id}`} className="font-semibold text-brand hover:underline">Detail</Link></td>
+      <td className="num-tabular py-3.5 pr-4 whitespace-nowrap text-slate-600">{ticket.due_at ? new Date(ticket.due_at).toLocaleDateString('id-ID') : '—'}</td><td className="py-3.5 pr-3"><Link to={`/tickets/${ticket.id}`} className="btn-secondary !h-8 px-2.5 text-xs"><Eye size={14} />Detail</Link></td>
     </tr>)}</tbody>
   </table></div>;
 }

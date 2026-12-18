@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from './Dashboard';
+import { ArrowLeft, ArrowRight, Eye, Loader2, Lock, MessageSquare, Save, Search, Send } from '../components/Icons';
 
 const pageSize = 25;
 const tabLabels = [
@@ -161,6 +162,22 @@ export default function Conversations() {
     }
   };
 
+  const downloadConversationAttachment = async (attachment) => {
+    try {
+      const { data } = await api.get(`/tickets/${ticket.id}/attachments/${attachment.id}/download`, { responseType: 'blob' });
+      const url = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = attachment.original_name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
+
   const assignedToOther = isAgent && (
     (ticket?.assigned_to && String(ticket.assigned_to) !== String(user.id)) ||
     (ticket?.assigned_technician_user_id && String(ticket.assigned_technician_user_id) !== String(user.id))
@@ -179,7 +196,10 @@ export default function Conversations() {
       <aside className={`${selectedId ? 'hidden' : 'flex'} min-h-0 min-w-0 flex-col border-r border-slate-200 lg:flex`}>
         <div className="border-b border-slate-100 p-4">
           <label className="sr-only" htmlFor="conversation-search">Cari percakapan</label>
-          <input id="conversation-search" className="field-input !mt-0" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nomor, subjek, atau pemohon..." />
+          <div className="relative">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input id="conversation-search" className="field-input !mt-0 pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nomor, subjek, atau pemohon..." />
+          </div>
           <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Filter percakapan">
             {tabLabels.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => changeTab(value)} className={`min-w-0 rounded-lg px-1.5 py-2 text-[11px] font-semibold leading-tight transition sm:text-xs ${tab === value ? 'bg-white text-brand shadow-sm' : 'text-slate-500 hover:text-ink'}`}>{label}</button>)}
           </div>
@@ -216,27 +236,27 @@ export default function Conversations() {
         <div className="flex items-center justify-between gap-2 border-t border-slate-100 p-3">
           <span className="num-tabular text-xs text-slate-500">{pagination.total} tiket</span>
           <div className="flex gap-2">
-            <button type="button" disabled={page <= 1 || loadingList} onClick={() => changePage(page - 1)} className="secondary-button !h-8 !px-2.5 !text-xs">Sebelumnya</button>
-            <button type="button" disabled={!pagination.totalPages || page >= pagination.totalPages || loadingList} onClick={() => changePage(page + 1)} className="secondary-button !h-8 !px-2.5 !text-xs">Berikutnya</button>
+            <button type="button" disabled={page <= 1 || loadingList} onClick={() => changePage(page - 1)} className="secondary-button !h-8 !px-2.5 !text-xs"><ArrowLeft size={14} />Sebelumnya</button>
+            <button type="button" disabled={!pagination.totalPages || page >= pagination.totalPages || loadingList} onClick={() => changePage(page + 1)} className="secondary-button !h-8 !px-2.5 !text-xs">Berikutnya<ArrowRight size={14} /></button>
           </div>
         </div>
       </aside>
 
       <section className={`${selectedId ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-col lg:flex`}>
         {!selectedId && <div className="hidden flex-1 items-center justify-center p-8 text-center lg:flex">
-          <div><span className="text-3xl text-brand">▤</span><p className="mt-3 font-semibold text-ink">Pilih percakapan</p><p className="mt-1 text-sm text-slate-500">Pesan tiket akan tampil di sini.</p></div>
+          <div><MessageSquare size={28} className="mx-auto text-[#07213E]" /><p className="mt-3 font-semibold text-ink">Pilih percakapan</p><p className="mt-1 text-sm text-slate-500">Pesan tiket akan tampil di sini.</p></div>
         </div>}
         {selectedId && loadingThread && <p className="p-6 text-sm text-slate-500">Memuat detail percakapan...</p>}
         {selectedId && !loadingThread && ticket && <>
           <header className="border-b border-slate-100 p-4 sm:p-5">
-            <button type="button" onClick={backToList} className="mb-3 text-sm font-semibold text-brand lg:hidden">← Kembali ke daftar</button>
+            <button type="button" onClick={backToList} className="btn-secondary !h-8 mb-3 px-2.5 text-xs lg:hidden"><ArrowLeft size={14} />Kembali</button>
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="code-ticket text-xs text-brand">{ticket.ticket_number}</p>
                 <h2 className="mt-1 break-words text-base font-bold text-ink sm:text-lg">{ticket.subject}</h2>
                 <p className="mt-1 text-sm text-slate-600">{ticket.reporter_name || 'Pemohon'} <span className="mx-1 text-slate-300">·</span> PIC: {ticket.assigned_name || 'Belum ditugaskan'}</p>
               </div>
-              <div className="flex shrink-0 items-center gap-2"><StatusBadge status={ticket.status} /><Link to={`/tickets/${ticket.id}`} className="secondary-button !h-9 !px-3 !text-xs">Buka Detail Tiket</Link></div>
+              <div className="flex shrink-0 items-center gap-2"><StatusBadge status={ticket.status} /><Link to={`/tickets/${ticket.id}`} className="secondary-button !h-9 !px-3 !text-xs"><Eye size={14} />Buka Detail Tiket</Link></div>
             </div>
           </header>
           <div className="sidebar-scroll min-h-[18rem] flex-1 scroll-smooth space-y-3 overflow-y-auto bg-slate-50/60 p-4 sm:p-5 lg:min-h-0">
@@ -248,6 +268,13 @@ export default function Conversations() {
               </div>
               {comment.is_internal && <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-amber-800">Hanya terlihat tim IT</p>}
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{comment.body}</p>
+              {comment.attachments?.length > 0 && <ul className="mt-3 space-y-2">
+                {comment.attachments.map((attachment) => <li key={attachment.id}>
+                  <button type="button" className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-white/80 px-2.5 py-1.5 text-left text-xs font-medium text-brand hover:bg-white hover:underline" onClick={() => downloadConversationAttachment(attachment)}>
+                    <Download size={14} /><span className="truncate">{attachment.original_name}</span><span className="num-tabular shrink-0 text-slate-500">({formatFileSize(attachment.size_bytes)})</span><span>Unduh</span>
+                  </button>
+                </li>)}
+              </ul>}
             </article>)}
           </div>
           <div className="border-t border-slate-100 p-4 sm:p-5">
@@ -256,15 +283,15 @@ export default function Conversations() {
               ? <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-600">Tiket sudah ditutup dan diarsipkan; percakapan tidak menerima balasan baru.</p>
               : <form onSubmit={sendReply}>
                   <div className="mb-3 flex flex-wrap gap-2">
-                    <button type="button" onClick={() => setMode('public')} aria-pressed={mode === 'public'} className={`rounded-lg px-3 py-2 text-xs font-bold ${mode === 'public' ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Balas Pelapor</button>
-                    <button type="button" onClick={() => setMode('internal')} aria-pressed={mode === 'internal'} className={`rounded-lg px-3 py-2 text-xs font-bold ${mode === 'internal' ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Catatan Internal</button>
+                    <button type="button" onClick={() => setMode('public')} aria-pressed={mode === 'public'} className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${mode === 'public' ? 'bg-[#07213E] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}><MessageSquare size={14} />Balas Pelapor</button>
+                    <button type="button" onClick={() => setMode('internal')} aria-pressed={mode === 'internal'} className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${mode === 'internal' ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200'}`}><Lock size={14} />Catatan Internal</button>
                   </div>
-                  {mode === 'internal' && <p className="mb-2 text-xs font-medium text-amber-800">Tidak terlihat oleh pelapor.</p>}
+                  {mode === 'internal' && <p className="mb-2 text-xs font-medium text-amber-900">Hanya terlihat tim IT — tidak terlihat oleh pelapor.</p>}
                   <label className="sr-only" htmlFor="conversation-reply">Tulis balasan</label>
                   <textarea id="conversation-reply" className="field-input !mt-0 min-h-28 resize-y" maxLength={10000} value={body} onChange={(event) => setBody(event.target.value)} onKeyDown={(event) => { if (event.ctrlKey && event.key === 'Enter') { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={mode === 'public' ? 'Tulis balasan untuk pelapor...' : 'Tulis catatan untuk tim IT...'} />
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                     <span className="num-tabular text-xs text-slate-500">{body.length}/10000 · Ctrl+Enter untuk kirim</span>
-                    <button type="submit" disabled={sending || !body.trim()} className={mode === 'public' ? 'btn-brand' : 'inline-flex h-10 items-center justify-center rounded-xl bg-amber-700 px-4 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60'}>{sending ? 'Mengirim...' : mode === 'public' ? 'Kirim Balasan' : 'Simpan Catatan'}</button>
+                    <button type="submit" disabled={sending || !body.trim()} className={mode === 'public' ? 'btn-brand' : 'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-amber-700 px-4 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60'}>{sending ? <Loader2 size={16} /> : mode === 'public' ? <Send size={16} /> : <Save size={16} />}{sending ? 'Mengirim...' : mode === 'public' ? 'Kirim Balasan' : 'Simpan Catatan'}</button>
                   </div>
                 </form>}
           </div>
@@ -273,4 +300,11 @@ export default function Conversations() {
       </section>
     </div>
   </div>;
+}
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(Number(bytes)) || Number(bytes) < 0) return '';
+  return Number(bytes) < 1024 * 1024
+    ? `${Math.max(1, Math.ceil(Number(bytes) / 1024))} KB`
+    : `${(Number(bytes) / (1024 * 1024)).toFixed(1)} MB`;
 }

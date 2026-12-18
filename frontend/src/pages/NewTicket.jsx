@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
+import { ArrowLeft, Loader2, Send } from '../components/Icons';
 
 const allowedAttachmentTypes = '.png,.jpg,.jpeg,.webp,.pdf';
 
@@ -42,7 +43,7 @@ export default function NewTicket() {
     finally { setBusy(false); }
   };
   return <div className="mx-auto max-w-3xl">
-    <Link to="/tickets" className="text-sm font-semibold text-slate-500 hover:text-brand">← Kembali ke riwayat</Link>
+    <Link to="/tickets" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-brand"><ArrowLeft size={15} />Kembali ke riwayat</Link>
     <div className="mb-6 mt-5"><p className="text-sm text-brand">Portal layanan IT</p><h1 className="page-title">Buat tiket baru</h1><p className="mt-1 text-sm text-slate-500">Pilih jenis tiket. Semua tiket mengikuti alur status yang sama dan dimulai dari Open.</p></div>
     <form onSubmit={submit} className="surface-card space-y-5">
       {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
@@ -69,7 +70,7 @@ export default function NewTicket() {
       </>}
       <label className="field-label">Lampiran (opsional)<input className="field-input" type="file" accept={allowedAttachmentTypes} onChange={(event) => setAttachment(event.target.files?.[0] || null)} /><span className="mt-1 block text-xs font-normal text-slate-400">PNG, JPG, WEBP, atau PDF · Maksimal 5 MB</span></label>
       {attachment && <p className="text-xs text-slate-500">Dipilih: {attachment.name}</p>}
-      <div className="flex justify-end gap-3 border-t border-slate-100 pt-5"><Link to="/tickets" className="secondary-button">Batal</Link><button disabled={busy || categories.length === 0} className="primary-button">{busy ? 'Mengirim...' : 'Kirim tiket'}</button></div>
+      <div className="flex justify-end gap-3 border-t border-slate-100 pt-5"><Link to="/tickets" className="btn-secondary"><ArrowLeft size={16} />Batal</Link><button disabled={busy || categories.length === 0} className="btn-brand">{busy ? <Loader2 size={16} /> : <Send size={16} />}{busy ? 'Mengirim...' : 'Kirim tiket'}</button></div>
     </form>
   </div>;
 }
