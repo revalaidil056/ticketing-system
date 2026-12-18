@@ -21,7 +21,17 @@ async function listComments(req, res, allowStaffQueue = false) {
     const result = await db.query(
       `SELECT tc.id, tc.ticket_id, tc.author_id, tc.body,
               tc.author_type, tc.is_internal, tc.created_at,
-              COALESCE(u.name, tc.author_name, 'Pelapor') AS author_name
+              COALESCE(u.name, tc.author_name, 'Pelapor') AS author_name,
+              COALESCE((
+                SELECT json_agg(json_build_object(
+                  'id', attachment.id,
+                  'original_name', attachment.original_name,
+                  'mime_type', attachment.mime_type,
+                  'size_bytes', attachment.size_bytes
+                ) ORDER BY attachment.created_at, attachment.id)
+                FROM ticket_attachments attachment
+                WHERE attachment.comment_id = tc.id AND attachment.ticket_id = tc.ticket_id
+              ), '[]'::json) AS attachments
        FROM ticket_comments tc
        LEFT JOIN users u ON u.id = tc.author_id
        WHERE tc.ticket_id = $1 AND ($2::boolean OR tc.is_internal = FALSE)

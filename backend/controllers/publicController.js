@@ -1,6 +1,8 @@
 const db = require('../config/db');
+const path = require('path');
 const categoryModel = require('../models/categoryModel');
-const { storeAttachment, removeTemporaryUpload } = require('../utils/attachment');
+const { storeAttachment, removeTemporaryUpload, getStoredFilePath } = require('../utils/attachment');
+const { uploadDirectory } = require('../middleware/uploadMiddleware');
 const { generateRequestRef } = require('../utils/tracking');
 const { notifyPendingValidationSummary, notifyReporterReply } = require('../utils/notificationService');
 const { publishTicketUpdate, subscribeToTicket } = require('../utils/ticketEvents');
@@ -43,7 +45,7 @@ async function loadPublicTicket(ticket, code) {
   const found = await db.query(publicTicketQuery(), [ticket.trim(), code.trim()]);
   const row = found.rows[0];
   if (!row) return null;
-  const [comments, activities] = await Promise.all([
+  const [comments, activities, attachments] = await Promise.all([
     db.query(
       `SELECT tc.id, tc.body AS text, tc.created_at, tc.author_type,
               COALESCE(u.name, tc.author_name, 'Pelapor') AS author_name, 'comment' AS kind
@@ -60,8 +62,34 @@ async function loadPublicTicket(ticket, code) {
          AND a.action IN ('created', 'status_changed', 'reopened', 'assignment_changed')
        ORDER BY a.created_at, a.id`,
       [row.id]
+    ),
+    db.query(
+      `SELECT attachment.id, attachment.comment_id, attachment.original_name,
+              attachment.mime_type, attachment.size_bytes
+       FROM ticket_attachments attachment
+       INNER JOIN ticket_comments comment ON comment.id = attachment.comment_id
+       WHERE attachment.ticket_id = $1 AND comment.ticket_id = $1
+         AND comment.is_internal = FALSE
+       ORDER BY attachment.created_at, attachment.id`,
+      [row.id]
     )
   ]);
+  const attachmentsByComment = new Map();
+  for (const attachment of attachments.rows) {
+    const items = attachmentsByComment.get(String(attachment.comment_id)) || [];
+    items.push({
+      id: attachment.id,
+      original_name: attachment.original_name,
+      mime_type: attachment.mime_type,
+      file_size: attachment.size_bytes,
+      is_image: ['image/png', 'image/jpeg', 'image/webp'].includes(attachment.mime_type)
+    });
+    attachmentsByComment.set(String(attachment.comment_id), items);
+  }
+  const publicComments = comments.rows.map((comment) => ({
+    ...comment,
+    attachments: attachmentsByComment.get(String(comment.id)) || []
+  }));
   return {
     ticket_number: row.ticket_number,
     subject: row.subject,
@@ -76,7 +104,7 @@ async function loadPublicTicket(ticket, code) {
     due_at: row.due_at,
     updated_at: row.updated_at,
     description: row.detail_permintaan || row.deskripsi_gangguan || row.description || '',
-    activities: [...comments.rows, ...activities.rows]
+    activities: [...publicComments, ...activities.rows]
       .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || String(a.id).localeCompare(String(b.id)))
   };
 }
@@ -363,6 +391,61 @@ exports.trackTicket = async (req, res) => {
   } catch (error) {
     console.error('Error tracking public ticket:', error.message);
     res.status(500).json({ success: false, message: 'Gagal mengambil status tiket' });
+  }
+};
+
+exports.downloadPublicAttachment = async (req, res) => {
+  const { ticket, code, download } = req.query;
+  if (typeof ticket !== 'string' || typeof code !== 'string' ||
+      ticket.length > 50 || code.length > 20 ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(req.params.attachmentId)) {
+    return res.status(400).json({ success: false, message: 'Permintaan lampiran tidak valid' });
+  }
+  try {
+    const approvedTicket = await findApprovedTicket(db, ticket, code);
+    if (!approvedTicket) return res.status(404).json({ success: false, message: 'Tiket tidak ditemukan atau kode lacak tidak cocok' });
+    const result = await db.query(
+      `SELECT attachment.id, attachment.stored_name, attachment.original_name, attachment.mime_type
+       FROM ticket_attachments attachment
+       INNER JOIN ticket_comments comment
+         ON comment.id = attachment.comment_id AND comment.ticket_id = attachment.ticket_id
+       WHERE attachment.id = $1 AND attachment.ticket_id = $2
+         AND comment.is_internal = FALSE`,
+      [req.params.attachmentId, approvedTicket.id]
+    );
+    const attachment = result.rows[0];
+    if (!attachment) return res.status(404).json({ success: false, message: 'Lampiran tidak ditemukan' });
+    const filePath = path.resolve(getStoredFilePath(attachment.stored_name));
+    const uploadRoot = path.resolve(uploadDirectory);
+    const relativePath = path.relative(uploadRoot, filePath);
+    if (!relativePath || relativePath.startsWith(`..${path.sep}`) || relativePath === '..' || path.isAbsolute(relativePath)) {
+      return res.status(404).json({ success: false, message: 'Lampiran tidak ditemukan' });
+    }
+    const safeName = path.basename(String(attachment.original_name || 'lampiran').replace(/[\\/]/g, '/'))
+      .replace(/[\u0000-\u001f\u007f"]/g, '_') || 'lampiran';
+    const encodedName = encodeURIComponent(safeName).replace(/[!'()*]/g, (char) =>
+      `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+    );
+    const downloadRequested = download === '1' || (Array.isArray(download) && download.includes('1'));
+    const canPreview = ['image/png', 'image/jpeg', 'image/webp'].includes(attachment.mime_type) && !downloadRequested;
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Type': attachment.mime_type,
+      'Content-Disposition': canPreview ? 'inline' : `attachment; filename*=UTF-8''${encodedName}`
+    });
+    res.sendFile(filePath, (error) => {
+      if (error && !res.headersSent) {
+        console.error('Error sending public ticket attachment:', error.message);
+        res.status(error.code === 'ENOENT' ? 404 : 500).json({ success: false, message: 'File lampiran tidak tersedia' });
+      } else if (error) {
+        res.destroy(error);
+      }
+    });
+  } catch (error) {
+    console.error('Error downloading public ticket attachment:', error.message);
+    res.status(500).json({ success: false, message: 'Gagal mengunduh lampiran' });
   }
 };
 

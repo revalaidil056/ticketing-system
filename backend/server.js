@@ -10,6 +10,7 @@ const { pool } = require('./config/db');
 const { startEmailOutboxWorker } = require('./utils/emailOutboxWorker');
 
 const app = express();
+app.disable('x-powered-by');
 const port = Number(process.env.PORT) || 3001;
 const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:5173';
 
@@ -47,9 +48,14 @@ app.use((error, req, res, next) => {
   if (error.code === 'LIMIT_FILE_SIZE') {
     return res.status(413).json({ success: false, message: 'Ukuran lampiran maksimal 5 MB' });
   }
-  res.status(error.status || 500).json({
+  if (error.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'Format JSON tidak valid' });
+  }
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500;
+  const safeClientError = status >= 400 && status < 500 && !error.sql && !error.sqlState && !/([A-Za-z]:\\|\/var\/|\/home\/|\/app\/)/i.test(String(error.message || ''));
+  res.status(status).json({
     success: false,
-    message: error.status ? error.message : 'Terjadi kesalahan pada server'
+    message: safeClientError ? error.message : 'Terjadi kesalahan pada server'
   });
 });
 

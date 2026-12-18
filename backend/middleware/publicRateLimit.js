@@ -16,6 +16,14 @@ const trackingRateLimit = rateLimit({
   message: { success: false, message: 'Terlalu banyak permintaan pelacakan. Coba lagi nanti.' }
 });
 
+const publicAttachmentRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 90,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Terlalu banyak permintaan lampiran. Coba lagi sebentar.' }
+});
+
 const publicConversationRateLimit = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 6,
@@ -31,4 +39,4 @@ const publicConversationRateLimit = rateLimit({
   message: { success: false, message: 'Terlalu banyak pesan untuk tiket ini. Coba lagi dalam 10 menit.' }
 });
 
-module.exports = { submitRateLimit, trackingRateLimit, publicConversationRateLimit };
+module.exports = { submitRateLimit, trackingRateLimit, publicConversationRateLimit, publicAttachmentRateLimit };
