@@ -1,4 +1,4 @@
-# Sistem Informasi Ticketing Helpdesk IT — PT XYZ
+# Sistem Informasi Ticketing Helpdesk IT 
 
 Aplikasi ticketing berbasis React/Vite, Express, dan PostgreSQL. Request dan issue memakai satu alur tiket dengan status awal `Open`. Aplikasi menyediakan role `user`, `agent`, dan `admin`, komentar/internal note, lampiran privat, activity timeline, kategori, assignment, SLA, dan laporan Excel.
 
@@ -102,7 +102,7 @@ npm run build
 | --- | --- | --- |
 | Admin | `admin@ptxyz.com` | `admin123` |
 | Agent | `agent@ptxyz.com` | `user123` |
-| User | `user@ptxyz.com` | `user123` |
+
 
 Akun ini hanya untuk development/demo. Ganti password dan kredensial/secret sebelum deployment. Registrasi publik hanya dapat membuat akun `user`; admin dapat membuat user atau mempromosikannya ke role `agent`.
 
