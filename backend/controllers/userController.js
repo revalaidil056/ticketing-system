@@ -4,7 +4,7 @@ const userModel = require('../models/userModel');
 const { hashPassword } = require('../utils/helper');
 const { writeAuditLog } = require('../utils/auditLog');
 
-const userRoles = ['admin', 'agent', 'user'];
+const userRoles = ['admin', 'agent'];
 
 exports.listUsers = async (req, res) => {
   try {
@@ -26,11 +26,13 @@ exports.listAgents = async (req, res) => {
 };
 
 exports.createUser = async (req, res) => {
-  const { name, email, password, department, role = 'user' } = req.body;
+  const { name, email, password, department, role = 'agent' } = req.body;
+  if (!userRoles.includes(role)) {
+    return res.status(400).json({ success: false, message: 'Role hanya mendukung admin atau agent.' });
+  }
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 255 ||
       typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-      typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 72 ||
-      !userRoles.includes(role)) {
+      typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
     return res.status(400).json({ success: false, message: 'Nama, email, role valid, dan password minimal 8 karakter wajib diisi' });
   }
   try {
@@ -74,7 +76,7 @@ exports.updateUser = async (req, res) => {
   if (department !== undefined && (typeof department !== 'string' || department.length > 100)) {
     return res.status(400).json({ success: false, message: 'Departemen tidak valid' });
   }
-  if (role !== undefined && !userRoles.includes(role)) return res.status(400).json({ success: false, message: 'Role tidak valid' });
+  if (role !== undefined && !userRoles.includes(role)) return res.status(400).json({ success: false, message: 'Role hanya mendukung admin atau agent.' });
   if (is_active !== undefined && typeof is_active !== 'boolean') return res.status(400).json({ success: false, message: 'is_active harus boolean' });
   if (Object.keys(req.body).length === 0) return res.status(400).json({ success: false, message: 'Tidak ada perubahan yang dikirim' });
   if (String(req.params.id) === String(req.user.id) && (is_active === false || (role && role !== 'admin'))) {
@@ -84,6 +86,11 @@ exports.updateUser = async (req, res) => {
     const user = await db.transaction(async (client) => {
       const before = await userModel.getUserById(req.params.id, client);
       if (!before) return null;
+      if (!userRoles.includes(before.role) && role === undefined) {
+        const error = new Error('Tetapkan role admin atau agent untuk akun lama sebelum mengubah akun.');
+        error.status = 400;
+        throw error;
+      }
       const after = await userModel.updateUser(req.params.id, {
         name: name?.trim(), department, role, is_active
       }, client);
@@ -104,6 +111,7 @@ exports.updateUser = async (req, res) => {
     if (!user) return res.status(404).json({ success: false, message: 'User tidak ditemukan' });
     res.json({ success: true, data: user });
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     console.error('Error updating user:', error.message);
     res.status(500).json({ success: false, message: 'Gagal memperbarui user' });
   }
@@ -119,6 +127,11 @@ exports.resetPassword = async (req, res) => {
     const user = await db.transaction(async (client) => {
       const target = await userModel.getUserById(req.params.id, client);
       if (!target) return null;
+      if (!userRoles.includes(target.role)) {
+        const error = new Error('Tetapkan role admin atau agent untuk akun lama sebelum mereset password.');
+        error.status = 400;
+        throw error;
+      }
       const updated = await userModel.updateUserPassword(target.id, passwordHash, client);
       await writeAuditLog(client, {
         actorId: req.user.id, action: 'user.password_reset', entityType: 'user',
@@ -129,6 +142,7 @@ exports.resetPassword = async (req, res) => {
     if (!user) return res.status(404).json({ success: false, message: 'User tidak ditemukan' });
     res.json({ success: true, message: 'Password sementara berhasil dibuat', data: { user, temporary_password: temporaryPassword } });
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     console.error('Error resetting user password:', error.message);
     res.status(500).json({ success: false, message: 'Gagal mereset password user' });
   }

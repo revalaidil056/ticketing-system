@@ -5,23 +5,27 @@ const { storeAttachment, removeTemporaryUpload } = require('../utils/attachment'
 const { notifyUsers } = require('../utils/notificationService');
 const { publishTicketUpdate } = require('../utils/ticketEvents');
 
-async function findAccessibleTicket(ticketId, user) {
+async function findAccessibleTicket(ticketId, user, allowStaffQueue = false) {
   const ticket = await ticketModel.getTicketById(ticketId);
-  return ticket && canAccessTicket(user, ticket) ? ticket : null;
+  const role = String(user?.role || '').trim().toLowerCase();
+  return ticket && ((allowStaffQueue && ['admin', 'agent'].includes(role)) || canAccessTicket(user, ticket))
+    ? ticket
+    : null;
 }
 
-exports.list = async (req, res) => {
+async function listComments(req, res, allowStaffQueue = false) {
   try {
-    const ticket = await findAccessibleTicket(req.params.id, req.user);
+    const ticket = await findAccessibleTicket(req.params.id, req.user, allowStaffQueue);
     if (!ticket) return res.status(404).json({ success: false, message: 'Tiket tidak ditemukan' });
     const staff = ['admin', 'agent'].includes(req.user.role);
     const result = await db.query(
-      `SELECT comment.id, comment.ticket_id, comment.author_id, comment.body,
-              comment.is_internal, comment.created_at, author.name AS author_name
-       FROM ticket_comments comment
-       JOIN users author ON author.id = comment.author_id
-       WHERE comment.ticket_id = $1 AND ($2::boolean OR comment.is_internal = FALSE)
-       ORDER BY comment.created_at ASC, comment.id ASC`,
+      `SELECT tc.id, tc.ticket_id, tc.author_id, tc.body,
+              tc.author_type, tc.is_internal, tc.created_at,
+              COALESCE(u.name, tc.author_name, 'Pelapor') AS author_name
+       FROM ticket_comments tc
+       LEFT JOIN users u ON u.id = tc.author_id
+       WHERE tc.ticket_id = $1 AND ($2::boolean OR tc.is_internal = FALSE)
+       ORDER BY tc.created_at ASC, tc.id ASC`,
       [ticket.id, staff]
     );
     res.json({ success: true, data: result.rows });
@@ -29,9 +33,9 @@ exports.list = async (req, res) => {
     console.error('Error listing ticket comments:', error.message);
     res.status(500).json({ success: false, message: 'Gagal mengambil percakapan tiket' });
   }
-};
+}
 
-exports.create = async (req, res) => {
+async function createComment(req, res, allowStaffQueue = false) {
   const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
   const isInternal = req.body.is_internal === true || req.body.is_internal === 'true';
   if (body.length > 10000) {
@@ -48,16 +52,27 @@ exports.create = async (req, res) => {
   try {
     const result = await db.transaction(async (client) => {
       const ticket = await ticketModel.getTicketById(req.params.id, client, true);
-      if (!ticket || !canAccessTicket(req.user, ticket)) {
+      const role = String(req.user?.role || '').trim().toLowerCase();
+      const allowed = allowStaffQueue && ['admin', 'agent'].includes(role);
+      if (!ticket || (!allowed && !canAccessTicket(req.user, ticket))) {
         const error = new Error('Tiket tidak ditemukan');
         error.status = 404;
         throw error;
       }
       const result = await client.query(
-        `INSERT INTO ticket_comments (ticket_id, author_id, body, is_internal)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id, ticket_id, author_id, body, is_internal, created_at`,
+        `INSERT INTO ticket_comments (ticket_id, author_id, author_type, body, is_internal)
+         VALUES ($1, $2, 'staff', $3, $4)
+         RETURNING id`,
         [ticket.id, req.user.id, body || 'Lampiran dikirim', isInternal]
+      );
+      const commentResult = await client.query(
+        `SELECT tc.id, tc.ticket_id, tc.author_id, tc.body,
+                tc.author_type, tc.is_internal, tc.created_at,
+                COALESCE(u.name, tc.author_name, 'Pelapor') AS author_name
+         FROM ticket_comments tc
+         LEFT JOIN users u ON u.id = tc.author_id
+         WHERE tc.id = $1`,
+        [result.rows[0].id]
       );
       if (req.file) {
         await storeAttachment(client, {
@@ -70,7 +85,7 @@ exports.create = async (req, res) => {
         newValue: isInternal ? 'Internal note ditambahkan' : 'Balasan ditambahkan',
         isInternal
       }, client);
-      return { comment: result.rows[0], ticket };
+      return { comment: commentResult.rows[0], ticket };
     });
     if (!isInternal) {
       const recipients = ['admin', 'agent'].includes(req.user.role)
@@ -82,7 +97,7 @@ exports.create = async (req, res) => {
         message: `${result.ticket.ticket_number}: ada balasan baru pada percakapan tiket.`,
         type: 'comment'
       }, req.user.id);
-      publishTicketUpdate(result.ticket.id);
+      publishTicketUpdate(result.ticket.id, { type: 'ticket_updated', needs_reply: false });
     }
     res.status(201).json({ success: true, data: result.comment });
   } catch (error) {
@@ -90,4 +105,9 @@ exports.create = async (req, res) => {
     console.error('Error creating ticket comment:', error.message);
     res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'Gagal mengirim balasan tiket' });
   }
-};
+}
+
+exports.list = (req, res) => listComments(req, res);
+exports.listForStaffQueue = (req, res) => listComments(req, res, true);
+exports.create = (req, res) => createComment(req, res);
+exports.createForStaffQueue = (req, res) => createComment(req, res, true);

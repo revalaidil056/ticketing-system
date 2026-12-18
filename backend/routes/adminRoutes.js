@@ -1,5 +1,6 @@
 const express = require('express');
 const adminController = require('../controllers/adminController');
+const emailOutboxController = require('../controllers/emailOutboxController');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { roleAdminMiddleware } = require('../middleware/roleMiddleware');
 
@@ -29,5 +30,7 @@ router.patch('/announcements/:id', adminController.updateAnnouncement);
 router.delete('/announcements/:id', adminController.deleteAnnouncement);
 
 router.get('/audit-logs', adminController.listAuditLogs);
+router.get('/email-outbox/summary', emailOutboxController.summary);
+router.post('/email-outbox/retry-failed', emailOutboxController.retryFailed);
 
 module.exports = router;

@@ -58,6 +58,9 @@ async function authMiddleware(req, res, next) {
     if (!user || !user.is_active) {
       return res.status(401).json({ success: false, message: 'Akun tidak aktif atau tidak ditemukan' });
     }
+    if (!['admin', 'agent'].includes(user.role)) {
+      return res.status(403).json({ success: false, message: 'Role akun tidak didukung. Hubungi Admin untuk memperbarui akun.' });
+    }
     req.user = { id: user.id, email: user.email, role: user.role };
     next();
   } catch (error) {

@@ -83,10 +83,10 @@ function generateSalt() {
 }
 
 /**
- * Reset password default untuk user admin/user
+ * Reset password default untuk akun admin/agent
  */
 function getDefaultPasswordHash(role) {
-  const password = role === 'admin' ? 'admin123' : 'user123';
+  const password = role === 'admin' ? 'admin123' : 'agent123';
   return hashPassword(password);
 }
 

@@ -10,6 +10,11 @@ const router = express.Router();
 
 router.use(authMiddleware);
 router.get('/stats', ticketController.getStatistics);
+router.get('/summary', roleStaffMiddleware, ticketController.getConversationSummary);
+router.get('/events', roleStaffMiddleware, ticketController.streamInternalTicketEvents);
+router.get('/conversations/:id', roleStaffMiddleware, ticketController.getConversationTicket);
+router.get('/conversations/:id/comments', roleStaffMiddleware, commentController.listForStaffQueue);
+router.post('/conversations/:id/comments', roleStaffMiddleware, upload.single('attachment'), commentController.createForStaffQueue);
 router.get('/', ticketController.listTickets);
 router.post('/', upload.single('attachment'), ticketController.createTicket);
 router.post('/requests', upload.single('attachment'), (req, res, next) => {

@@ -1,4 +1,4 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
 const submitRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -16,4 +16,19 @@ const trackingRateLimit = rateLimit({
   message: { success: false, message: 'Terlalu banyak permintaan pelacakan. Coba lagi nanti.' }
 });
 
-module.exports = { submitRateLimit, trackingRateLimit };
+const publicConversationRateLimit = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 6,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const ticketNumber = typeof req.body?.ticket_number === 'string'
+      ? req.body.ticket_number.trim().slice(0, 50)
+      : 'unknown';
+    return `${ipKeyGenerator(ip)}:${ticketNumber || 'unknown'}`;
+  },
+  message: { success: false, message: 'Terlalu banyak pesan untuk tiket ini. Coba lagi dalam 10 menit.' }
+});
+
+module.exports = { submitRateLimit, trackingRateLimit, publicConversationRateLimit };

@@ -18,4 +18,34 @@ async function notifyUsers(userIds, notification, actorId) {
   }
 }
 
-module.exports = { notifyUsers };
+async function notifyPendingValidationSummary() {
+  try {
+    await notificationModel.upsertPendingValidationSummary();
+  } catch (error) {
+    console.error('Pending validation summary notification failed:', error.message);
+  }
+}
+
+async function notifyReporterReply({ ticketId, ticketNumber, reporterName, assignedTo }) {
+  try {
+    const assignedUser = assignedTo ? await notificationModel.getActiveUser(assignedTo) : null;
+    const recipients = assignedUser
+      ? [assignedUser]
+      : await notificationModel.listActiveAdmins();
+    const name = String(reporterName || '').trim() || 'Pelapor';
+    const message = `${name} membalas ${ticketNumber} (pesan terbaru)`;
+    for (const recipient of recipients) {
+      await notificationModel.upsertReporterReply({
+        userId: recipient.id,
+        ticketId,
+        title: 'Balasan pelapor',
+        message,
+        targetUrl: `/tickets/${ticketId}`
+      });
+    }
+  } catch (error) {
+    console.error(`Reporter reply notification failed for ticket ${ticketId}:`, error.message);
+  }
+}
+
+module.exports = { notifyUsers, notifyPendingValidationSummary, notifyReporterReply };

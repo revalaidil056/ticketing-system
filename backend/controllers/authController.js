@@ -1,34 +1,11 @@
 const bcrypt = require('bcryptjs');
-const { getUserByEmail, getUserById, createUser, updateUserPassword } = require('../models/userModel');
+const { getUserByEmail, getUserById, updateUserPassword } = require('../models/userModel');
 const { generateToken } = require('../middleware/authMiddleware');
 
-exports.register = async (req, res) => {
-  const { name, email, password, department } = req.body;
-  if (typeof name !== 'string' || !name.trim() || name.trim().length > 255 ||
-      typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-      typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 72 ||
-      (department !== undefined && (typeof department !== 'string' || department.length > 100))) {
-    return res.status(400).json({ success: false, message: 'Nama, email, departemen, atau password tidak valid (password 8-72 byte)' });
-  }
-  try {
-    const normalizedEmail = email.trim().toLowerCase();
-    if (await getUserByEmail(normalizedEmail)) {
-      return res.status(409).json({ success: false, message: 'Email sudah terdaftar' });
-    }
-    const user = await createUser({
-      name: name.trim(),
-      email: normalizedEmail,
-      passwordHash: await bcrypt.hash(password, 10),
-      role: 'user',
-      department: department || ''
-    });
-    const token = generateToken(user.id, user.email, user.role);
-    res.status(201).json({ success: true, message: 'Registrasi berhasil', data: { user, token } });
-  } catch (error) {
-    console.error('Error registering user:', error.message);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan saat registrasi' });
-  }
-};
+exports.register = (req, res) => res.status(403).json({
+  success: false,
+  message: 'Registrasi mandiri dinonaktifkan. Hubungi Admin untuk membuat akun.'
+});
 
 exports.login = async (req, res) => {
   const { email, password } = req.body;
@@ -40,6 +17,9 @@ exports.login = async (req, res) => {
     const user = await getUserByEmail(email.trim());
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
       return res.status(401).json({ success: false, message: 'Email atau password salah' });
+    }
+    if (!['admin', 'agent'].includes(user.role)) {
+      return res.status(403).json({ success: false, message: 'Role akun tidak didukung. Hubungi Admin untuk memperbarui akun.' });
     }
     if (!user.is_active) {
       return res.status(403).json({ success: false, message: 'Akun tidak aktif. Hubungi admin.' });

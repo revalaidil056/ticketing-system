@@ -1,6 +1,17 @@
 const { pool } = require('../config/db');
 
 const slaHours = { Critical: 4, High: 8, Medium: 24, Low: 48 };
+const latestPublicCommentJoin = `LEFT JOIN LATERAL (
+  SELECT tc.created_at, tc.author_type,
+         COALESCE(NULLIF(TRIM(tc.author_name), ''), u.name, 'Pelapor') AS author_name,
+         LEFT(tc.body, 120) AS preview
+  FROM ticket_comments tc
+  LEFT JOIN users u ON u.id = tc.author_id
+  WHERE tc.ticket_id = t.id AND tc.is_internal = FALSE
+  ORDER BY tc.created_at DESC, tc.id DESC
+  LIMIT 1
+) lc ON TRUE`;
+const needsReplyExpression = `(COALESCE(lc.author_type = 'reporter', FALSE) AND t.status <> 'Closed')`;
 
 async function createTicket(ticketData, client = pool) {
   const request = ticketData.type === 'request';
@@ -38,15 +49,18 @@ async function createTicket(ticketData, client = pool) {
 async function getTicketById(ticketId, client = pool, forUpdate = false) {
   const result = await client.query(
     `SELECT t.*, creator.name AS creator_name,
-            COALESCE(tech.name, assignee.name) AS assigned_name,
+            COALESCE(tech.name, u.name) AS assigned_name,
+            tech.user_id AS assigned_technician_user_id,
+            parent_t.ticket_number AS parent_ticket_number,
             category.name AS category_name,
             (t.due_at < CURRENT_TIMESTAMP AND t.status NOT IN ('Resolved', 'Closed')) AS overdue
      FROM tickets t
      LEFT JOIN users creator ON creator.id = t.created_by
-     LEFT JOIN users assignee ON assignee.id = t.assigned_to
+     LEFT JOIN users u ON u.id = t.assigned_to
      LEFT JOIN technicians tech ON tech.id = t.assigned_technician_id
        OR (t.assigned_technician_id IS NULL AND tech.user_id = t.assigned_to)
      LEFT JOIN ticket_categories category ON category.id = t.category_id
+     LEFT JOIN tickets parent_t ON parent_t.id = t.parent_ticket_id
      WHERE (t.id::text = $1 OR t.ticket_number = $1)
        AND t.validation_status = 'approved'
      ${forUpdate ? 'FOR UPDATE OF t' : ''}`,
@@ -104,32 +118,82 @@ async function getTickets(filters = {}) {
   }
   if (filters.search) {
     values.push(`%${filters.search}%`);
-    conditions.push(`(t.ticket_number ILIKE $${values.length} OR t.subject ILIKE $${values.length} OR t.description ILIKE $${values.length})`);
+    conditions.push(`(t.ticket_number ILIKE $${values.length}
+      OR t.subject ILIKE $${values.length}
+      OR t.description ILIKE $${values.length}
+      OR t.reporter_name ILIKE $${values.length}
+      OR creator.name ILIKE $${values.length})`);
+  }
+  if (filters.needsReply === true) {
+    conditions.push(needsReplyExpression);
+  } else if (filters.needsReply === false) {
+    conditions.push(`NOT ${needsReplyExpression}`);
+  }
+  if (filters.hasComments === true) {
+    conditions.push('lc.created_at IS NOT NULL');
   }
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-  const countResult = await pool.query(`SELECT COUNT(*)::int AS total FROM tickets t ${where}`, values);
+  const joins = `LEFT JOIN users creator ON creator.id = t.created_by
+    ${latestPublicCommentJoin}`;
+  const countResult = await pool.query(`SELECT COUNT(*)::int AS total FROM tickets t ${joins} ${where}`, values);
   const total = countResult.rows[0].total;
   const page = filters.page || 1;
   const limit = filters.limit || 20;
   const offset = (page - 1) * limit;
   const queryValues = values.concat([limit, offset]);
+  const orderBy = filters.sort === 'reply_desc'
+    ? `ORDER BY ${needsReplyExpression} DESC, lc.created_at DESC NULLS LAST, t.updated_at DESC, t.id DESC`
+    : 'ORDER BY t.created_at DESC';
   const result = await pool.query(
-    `SELECT t.*, creator.name AS creator_name,
-            COALESCE(tech.name, assignee.name) AS assigned_name,
+    `SELECT t.*, COALESCE(NULLIF(TRIM(t.reporter_name), ''), creator.name) AS creator_name,
+            COALESCE(tech.name, u.name) AS assigned_name,
+            tech.user_id AS assigned_technician_user_id,
+            parent_t.ticket_number AS parent_ticket_number,
             category.name AS category_name,
-            (t.due_at < CURRENT_TIMESTAMP AND t.status NOT IN ('Resolved', 'Closed')) AS overdue
+            (t.due_at < CURRENT_TIMESTAMP AND t.status NOT IN ('Resolved', 'Closed')) AS overdue,
+            lc.created_at AS last_public_comment_at,
+            lc.author_type AS last_public_comment_author_type,
+            lc.author_name AS last_public_comment_author_name,
+            lc.preview AS last_public_comment_preview,
+            ${needsReplyExpression} AS needs_reply
      FROM tickets t
-     LEFT JOIN users creator ON creator.id = t.created_by
-     LEFT JOIN users assignee ON assignee.id = t.assigned_to
+     ${joins}
+     LEFT JOIN users u ON u.id = t.assigned_to
      LEFT JOIN technicians tech ON tech.id = t.assigned_technician_id
        OR (t.assigned_technician_id IS NULL AND tech.user_id = t.assigned_to)
      LEFT JOIN ticket_categories category ON category.id = t.category_id
+     LEFT JOIN tickets parent_t ON parent_t.id = t.parent_ticket_id
      ${where}
-     ORDER BY t.created_at DESC
+     ${orderBy}
      LIMIT $${queryValues.length - 1} OFFSET $${queryValues.length}`,
     queryValues
   );
   return { rows: result.rows, total, page, limit, totalPages: Math.ceil(total / limit) };
+}
+
+async function getNeedsReplyCounts(userId) {
+  const result = await pool.query(
+    `SELECT COUNT(*) FILTER (
+              WHERE ${needsReplyExpression} AND t.assigned_to = $1
+            )::int AS needs_reply_mine_count,
+            COUNT(*) FILTER (WHERE ${needsReplyExpression})::int AS needs_reply_queue_count
+     FROM tickets t
+     ${latestPublicCommentJoin}
+     WHERE t.validation_status = 'approved'`,
+    [userId]
+  );
+  return result.rows[0];
+}
+
+async function getTicketNeedsReply(ticketId) {
+  const result = await pool.query(
+    `SELECT ${needsReplyExpression} AS needs_reply
+     FROM tickets t
+     ${latestPublicCommentJoin}
+     WHERE t.id = $1 AND t.validation_status = 'approved'`,
+    [ticketId]
+  );
+  return Boolean(result.rows[0]?.needs_reply);
 }
 
 async function updateTicket(ticketId, fields, client = pool) {
@@ -193,6 +257,8 @@ module.exports = {
   createTicket,
   getTicketById,
   getTickets,
+  getNeedsReplyCounts,
+  getTicketNeedsReply,
   updateTicket,
   addActivity,
   getTicketStatistics

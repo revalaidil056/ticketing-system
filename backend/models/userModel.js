@@ -22,7 +22,7 @@ async function createUser(userData, client = pool) {
       userData.email,
       userData.passwordHash,
       userData.name,
-      userData.role || 'user',
+      userData.role || 'agent',
       userData.department || '',
       userData.isActive !== false ? true : false
     ]);

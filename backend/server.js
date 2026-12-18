@@ -7,6 +7,7 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'replace_with_a_long_r
 const express = require('express');
 const cors = require('cors');
 const { pool } = require('./config/db');
+const { startEmailOutboxWorker } = require('./utils/emailOutboxWorker');
 
 const app = express();
 const port = Number(process.env.PORT) || 3001;
@@ -52,8 +53,25 @@ app.use((error, req, res, next) => {
   });
 });
 
-app.listen(port, () => {
+const httpServer = app.listen(port, () => {
   console.log(`PT XYZ Helpdesk API berjalan di http://localhost:${port}`);
 });
+const stopEmailOutboxWorker = startEmailOutboxWorker();
+
+let shuttingDown = false;
+function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  stopEmailOutboxWorker();
+  httpServer.close(() => {
+    pool.end().catch((error) => {
+      console.error('Error closing database pool:', error.message);
+      process.exitCode = 1;
+    });
+  });
+}
+
+process.once('SIGINT', shutdown);
+process.once('SIGTERM', shutdown);
 
 module.exports = app;
