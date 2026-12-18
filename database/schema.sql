@@ -25,6 +25,18 @@ CREATE TABLE IF NOT EXISTS ticket_categories (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS technicians (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    phone_wa VARCHAR(100),
+    contact_info VARCHAR(255),
+    specialization VARCHAR(255),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    user_id INT UNIQUE REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS tickets (
     id SERIAL PRIMARY KEY,
     ticket_number VARCHAR(50) UNIQUE NOT NULL,
@@ -40,11 +52,24 @@ CREATE TABLE IF NOT EXISTS tickets (
     category_id INT REFERENCES ticket_categories(id),
     created_by INT REFERENCES users(id),
     assigned_to INT REFERENCES users(id),
+    assigned_technician_id INT REFERENCES technicians(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     due_at TIMESTAMPTZ,
     resolved_at TIMESTAMPTZ,
-    closed_at TIMESTAMPTZ
+    closed_at TIMESTAMPTZ,
+    validation_status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (validation_status IN ('pending', 'approved', 'rejected')),
+    request_ref VARCHAR(20),
+    tracking_code VARCHAR(20),
+    reporter_name VARCHAR(255),
+    reporter_email VARCHAR(255),
+    reporter_department VARCHAR(100),
+    reporter_contact VARCHAR(100),
+    submitted_ip VARCHAR(64),
+    validated_by INT REFERENCES users(id),
+    validated_at TIMESTAMPTZ,
+    rejection_reason TEXT
 );
 
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS ticket_type VARCHAR(20) NOT NULL DEFAULT 'issue';
@@ -53,8 +78,25 @@ ALTER TABLE tickets ADD COLUMN IF NOT EXISTS nama_aset VARCHAR(255);
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS department VARCHAR(100);
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS deskripsi_gangguan TEXT;
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS category_id INT REFERENCES ticket_categories(id);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS assigned_technician_id INT REFERENCES technicians(id) ON DELETE SET NULL;
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS due_at TIMESTAMPTZ;
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS validation_status VARCHAR(20) NOT NULL DEFAULT 'approved';
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS request_ref VARCHAR(20);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS tracking_code VARCHAR(20);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS reporter_name VARCHAR(255);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS reporter_email VARCHAR(255);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS reporter_department VARCHAR(100);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS reporter_contact VARCHAR(100);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS submitted_ip VARCHAR(64);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS validated_by INT REFERENCES users(id);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS validated_at TIMESTAMPTZ;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
+ALTER TABLE tickets ALTER COLUMN validation_status SET DEFAULT 'pending';
+ALTER TABLE tickets ALTER COLUMN created_by DROP NOT NULL;
+ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_validation_status_check;
+ALTER TABLE tickets ADD CONSTRAINT tickets_validation_status_check
+    CHECK (validation_status IN ('pending', 'approved', 'rejected'));
 ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_ticket_type_check;
 ALTER TABLE tickets ADD CONSTRAINT tickets_ticket_type_check CHECK (ticket_type IN ('issue', 'request'));
 SELECT setval(
@@ -88,7 +130,7 @@ CREATE TABLE IF NOT EXISTS ticket_attachments (
     stored_name VARCHAR(100) NOT NULL UNIQUE,
     mime_type VARCHAR(100) NOT NULL,
     size_bytes BIGINT NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 5242880),
-    uploaded_by INT NOT NULL REFERENCES users(id),
+    uploaded_by INT REFERENCES users(id),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -112,6 +154,44 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     entity_id TEXT,
     details JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ticket_id INT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    title VARCHAR(180) NOT NULL,
+    message TEXT NOT NULL,
+    type VARCHAR(40) NOT NULL,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS faqs (
+    id BIGSERIAL PRIMARY KEY,
+    category VARCHAR(100) NOT NULL,
+    question VARCHAR(255) NOT NULL,
+    answer TEXT NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT faqs_category_question_key UNIQUE (category, question)
+);
+
+CREATE TABLE IF NOT EXISTS announcements (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    severity VARCHAR(20) NOT NULL DEFAULT 'info'
+        CHECK (severity IN ('info', 'warning', 'critical')),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    show_on_public BOOLEAN NOT NULL DEFAULT TRUE,
+    starts_at TIMESTAMPTZ,
+    ends_at TIMESTAMPTZ,
+    created_by INT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Retained legacy tables for data already created by earlier project versions.
@@ -151,10 +231,19 @@ CREATE INDEX IF NOT EXISTS idx_tickets_priority ON tickets(priority);
 CREATE INDEX IF NOT EXISTS idx_tickets_type ON tickets(ticket_type);
 CREATE INDEX IF NOT EXISTS idx_tickets_category ON tickets(category_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_assigned ON tickets(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_tickets_assigned_technician ON tickets(assigned_technician_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_created_at ON tickets(created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_request_ref_unique ON tickets(request_ref);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_tracking_code_unique ON tickets(tracking_code);
+CREATE INDEX IF NOT EXISTS idx_tickets_validation_created ON tickets(validation_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ticket_comments_ticket ON ticket_comments(ticket_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_ticket_attachments_ticket ON ticket_attachments(ticket_id);
 CREATE INDEX IF NOT EXISTS idx_ticket_activities_ticket ON ticket_activities(ticket_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_read_created ON notifications(user_id, is_read, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_faqs_active_sort ON faqs(is_active, sort_order, id);
+CREATE INDEX IF NOT EXISTS idx_announcements_public_active ON announcements(is_active, show_on_public, starts_at, ends_at);
+
+ALTER TABLE ticket_attachments ALTER COLUMN uploaded_by DROP NOT NULL;
 
 COMMIT;
