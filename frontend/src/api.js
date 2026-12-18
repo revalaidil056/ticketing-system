@@ -3,6 +3,15 @@ import axios from 'axios';
 const api = axios.create({ baseURL: '/api' });
 export const publicApi = axios.create({ baseURL: '/api/public' });
 
+export function getPublicAttachmentUrl(attachmentId, ticket, code, download = false) {
+  const params = { ticket, code };
+  if (download) params.download = '1';
+  return publicApi.getUri({
+    url: `/tickets/attachments/${encodeURIComponent(attachmentId)}`,
+    params
+  });
+}
+
 export function postPublicTicketComment(payload) {
   return publicApi.post('/tickets/comments', payload);
 }

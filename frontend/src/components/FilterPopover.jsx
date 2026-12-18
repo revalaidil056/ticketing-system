@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Check, Filter, RotateCcw, X } from './Icons';
 
 export default function FilterPopover({ activeCount, onReset, children }) {
   const [open, setOpen] = useState(false);
@@ -26,11 +27,9 @@ export default function FilterPopover({ activeCount, onReset, children }) {
       aria-expanded={open}
       aria-controls="filter-popover-panel"
       onClick={() => setOpen((value) => !value)}
-      className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+      className="btn-secondary px-3"
     >
-      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
-        <path d="M3 5h14M5.5 10h9M8 15h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      </svg>
+      <Filter size={16} />
       <span>Filter</span>
       {activeCount > 0 && <span className="num-tabular inline-flex min-w-5 items-center justify-center rounded-full bg-brand-tint px-1.5 py-0.5 text-xs font-bold leading-none text-brand">{activeCount}</span>}
       <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`}>
@@ -45,16 +44,16 @@ export default function FilterPopover({ activeCount, onReset, children }) {
     >
       <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
         <h2 className="text-sm font-bold text-ink">Filter tiket</h2>
-        <button type="button" aria-label="Tutup filter" onClick={() => setOpen(false)} className="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-ink">×</button>
+        <button type="button" aria-label="Tutup filter" onClick={() => setOpen(false)} className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#07213E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B]"><X size={16} /></button>
       </div>
       <div className="grid max-h-[min(65vh,480px)] grid-cols-1 gap-4 overflow-y-auto sm:grid-cols-2 sm:items-end">{children}</div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
         {activeCount > 0
-          ? <button type="button" onClick={onReset} className="text-sm font-semibold text-slate-500 hover:text-ink">Reset filter</button>
+          ? <button type="button" onClick={onReset} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-[#07213E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B]"><RotateCcw size={14} />Reset filter</button>
           : <span />}
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={() => setOpen(false)} className="secondary-button !h-10 !py-0">Tutup</button>
-          <button type="button" onClick={() => setOpen(false)} className="primary-button !h-10 !py-0">Terapkan</button>
+          <button type="button" onClick={() => setOpen(false)} className="btn-secondary"><X size={16} />Tutup</button>
+          <button type="button" onClick={() => setOpen(false)} className="btn-brand"><Check size={16} />Terapkan</button>
         </div>
       </div>
     </section>}

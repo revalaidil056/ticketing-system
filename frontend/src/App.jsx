@@ -38,7 +38,9 @@ export default function App() {
       <Route element={<Shell />}>
         <Route path="/internal" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/percakapan" element={<Conversations />} />
+        <Route element={<ProtectedRoute disallowedRoles={['admin']} redirectTo="/tickets" />}>
+          <Route path="/percakapan" element={<Conversations />} />
+        </Route>
         <Route path="/tickets" element={<Tickets />} />
         <Route element={<ProtectedRoute disallowedRoles={['admin']} />}>
           <Route path="/tickets/new" element={<NewTicket />} />

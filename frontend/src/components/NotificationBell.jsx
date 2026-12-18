@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
+import { Check } from './Icons';
 
 export default function NotificationBell() {
   const location = useLocation();
@@ -72,17 +73,17 @@ export default function NotificationBell() {
   };
 
   return <div className="relative">
-    <button type="button" aria-label={`Notifikasi, ${unreadCount} belum dibaca`} aria-expanded={open} onClick={() => setOpen((value) => !value)} className="relative grid h-10 w-10 place-items-center rounded-xl text-lg text-slate-600 transition hover:bg-slate-100">
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <button type="button" aria-label={`Notifikasi, ${unreadCount} belum dibaca`} aria-expanded={open} onClick={() => setOpen((value) => !value)} className="relative grid h-9 w-9 place-items-center rounded-lg border border-slate-200/80 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#07213E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B] focus-visible:ring-offset-2">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
         <path d="M10 21h4" />
       </svg>
-      {unreadCount > 0 && <span className="num-tabular absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-5 text-white">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+      {unreadCount > 0 && <span className="num-tabular absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-5 text-white">{unreadCount > 99 ? '99+' : unreadCount}</span>}
     </button>
-    {open && <section aria-label="Daftar notifikasi" className="absolute right-0 top-12 z-30 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+    {open && <section aria-label="Daftar notifikasi" className="absolute right-0 top-11 z-30 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xl">
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
         <div><h2 className="text-sm font-bold text-ink">Notifikasi</h2><p className="num-tabular text-xs text-slate-500">{unreadCount} belum dibaca</p></div>
-        <button type="button" disabled={busy || unreadCount === 0} onClick={markAllRead} className="text-xs font-semibold text-brand hover:underline disabled:cursor-not-allowed disabled:opacity-50">Tandai semua dibaca</button>
+        <button type="button" disabled={busy || unreadCount === 0} onClick={markAllRead} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-[#07213E] hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B] disabled:cursor-not-allowed disabled:opacity-50"><Check size={14} />Tandai semua dibaca</button>
       </div>
       {error && <p role="alert" className="border-b border-red-100 bg-red-50 px-4 py-2 text-xs text-red-700">{error}</p>}
       <ul className="sidebar-scroll max-h-[min(26rem,70vh)] overflow-y-auto">
