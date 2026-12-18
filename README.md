@@ -23,15 +23,19 @@ psql -U postgres -d ticketing_system -f database/schema.sql
 psql -U postgres -d ticketing_system -f database/seed.sql
 ```
 
-Untuk database lama yang sudah berisi data, **backup terlebih dahulu**, lalu jalankan migrasi additive berikut (jangan menghapus atau membuat ulang database):
+Untuk database lama yang sudah berisi data, **backup terlebih dahulu**, lalu jalankan migrasi additive yang belum diterapkan (jangan menghapus atau membuat ulang database). Database yang sudah menggunakan schema v2 cukup menjalankan `migration_v3.sql`:
 
 ```powershell
 pg_dump -U postgres -d ticketing_system -Fc -f ticketing_system-before-v2.dump
+# Jalankan ini hanya jika migrasi v2 belum pernah diterapkan:
 psql -U postgres -d ticketing_system -f database/migration_v2.sql
+# Migrasi v3 diperlukan untuk database lama:
+psql -U postgres -d ticketing_system -f database/migration_v3.sql
+psql -U postgres -d ticketing_system -f database/migration_v4.sql
 psql -U postgres -d ticketing_system -f database/seed.sql
 ```
 
-`migration_v2.sql` menambahkan struktur baru, menormalkan status/prioritas, menyalin tiket request/issue lama ke tabel `tickets`, dan tidak menjalankan `DROP TABLE`. Skrip schema, migrasi, serta seed dirancang untuk dapat dijalankan ulang.
+`migration_v2.sql` menambahkan struktur tiket gabungan dan menyalin tiket request/issue lama ke tabel `tickets`. `migration_v3.sql` menambahkan notifikasi dan FAQ. `migration_v4.sql` menambahkan validasi pengajuan publik, referensi pengajuan, serta kode pelacakan. Migrasi ini mempertahankan data lama sebagai tiket `approved` dan tidak menjalankan `DROP TABLE`; seed FAQ memakai konflik unik agar dapat dijalankan ulang tanpa duplikasi.
 
 ## Backend API
 
@@ -67,6 +71,10 @@ Endpoint utama:
 - Auth: `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/change-password`
 - Tickets: `/api/tickets` (filter dan pagination), `/api/tickets/:id`, `/api/tickets/:id/comments`, `/api/tickets/:id/activity`, `/api/tickets/:id/attachments`
 - Upload tiket request/issue: `POST /api/tickets` dengan `ticket_type=request` atau `ticket_type=issue` (multipart); endpoint alias `/api/tickets/requests` dan `/api/tickets/issues` juga tersedia
+- Notifikasi: `GET /api/notifications`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all` (setiap akun hanya mengakses notifikasinya sendiri)
+- Pusat bantuan: `GET /api/faqs` dengan query opsional `search` dan `category`
+- Publik tanpa login: `GET /api/public/categories`, `GET /api/public/faqs`, `POST /api/public/tickets`, `GET /api/public/tickets/track`, dan `GET /api/public/tickets/track/stream` (SSE)
+- Validasi admin: `GET /api/admin/ticket-validations?status=pending|approved|rejected`, `PATCH /api/admin/ticket-validations/:id/approve`, dan `PATCH /api/admin/ticket-validations/:id/reject`
 - Admin/agent: assignment, perubahan status/prioritas, daftar agent; admin mengelola user dan kategori
 - Reports (admin): `/api/reports/tickets`, `/api/reports/statistics`, `/api/reports/export`
 

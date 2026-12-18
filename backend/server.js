@@ -31,6 +31,11 @@ app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/categories', require('./routes/categoryRoutes'));
 app.use('/api/tickets', require('./routes/ticketRoutes'));
 app.use('/api/reports', require('./routes/reportRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/faqs', require('./routes/faqRoutes'));
+app.use('/api/public', require('./routes/publicRoutes'));
+app.use('/api/admin/ticket-validations', require('./routes/validationRoutes'));
+app.use('/api/admin', require('./routes/adminRoutes'));
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: 'Endpoint tidak ditemukan' });

@@ -13,8 +13,8 @@ async function createTicket(ticketData, client = pool) {
     `INSERT INTO tickets
        (id, ticket_number, ticket_type, subject, department, description,
         detail_permintaan, nama_aset, deskripsi_gangguan, category_id, status,
-        priority, created_by, due_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'Open', $11, $12, $13)
+        priority, created_by, due_at, validation_status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'Open', $11, $12, $13, 'approved')
      RETURNING *`,
     [
       id,
@@ -37,14 +37,18 @@ async function createTicket(ticketData, client = pool) {
 
 async function getTicketById(ticketId, client = pool, forUpdate = false) {
   const result = await client.query(
-    `SELECT t.*, creator.name AS creator_name, assignee.name AS assigned_name,
+    `SELECT t.*, creator.name AS creator_name,
+            COALESCE(tech.name, assignee.name) AS assigned_name,
             category.name AS category_name,
             (t.due_at < CURRENT_TIMESTAMP AND t.status NOT IN ('Resolved', 'Closed')) AS overdue
      FROM tickets t
      LEFT JOIN users creator ON creator.id = t.created_by
      LEFT JOIN users assignee ON assignee.id = t.assigned_to
+     LEFT JOIN technicians tech ON tech.id = t.assigned_technician_id
+       OR (t.assigned_technician_id IS NULL AND tech.user_id = t.assigned_to)
      LEFT JOIN ticket_categories category ON category.id = t.category_id
-     WHERE t.id::text = $1 OR t.ticket_number = $1
+     WHERE (t.id::text = $1 OR t.ticket_number = $1)
+       AND t.validation_status = 'approved'
      ${forUpdate ? 'FOR UPDATE OF t' : ''}`,
     [String(ticketId)]
   );
@@ -52,7 +56,7 @@ async function getTicketById(ticketId, client = pool, forUpdate = false) {
 }
 
 async function getTickets(filters = {}) {
-  const conditions = [];
+  const conditions = ["t.validation_status = 'approved'"];
   const values = [];
   if (filters.createdBy !== undefined && filters.createdBy !== null) {
     values.push(filters.createdBy);
@@ -60,7 +64,8 @@ async function getTickets(filters = {}) {
   }
   if (filters.agentId !== undefined && filters.agentId !== null) {
     values.push(filters.agentId);
-    conditions.push(`(t.assigned_to = $${values.length} OR t.assigned_to IS NULL)`);
+    conditions.push(`(t.assigned_to = $${values.length}
+      OR (t.assigned_to IS NULL AND t.assigned_technician_id IS NULL))`);
   }
   for (const [key, column] of [['status', 't.status'], ['priority', 't.priority'], ['type', 't.ticket_type']]) {
     if (filters[key]) {
@@ -109,12 +114,15 @@ async function getTickets(filters = {}) {
   const offset = (page - 1) * limit;
   const queryValues = values.concat([limit, offset]);
   const result = await pool.query(
-    `SELECT t.*, creator.name AS creator_name, assignee.name AS assigned_name,
+    `SELECT t.*, creator.name AS creator_name,
+            COALESCE(tech.name, assignee.name) AS assigned_name,
             category.name AS category_name,
             (t.due_at < CURRENT_TIMESTAMP AND t.status NOT IN ('Resolved', 'Closed')) AS overdue
      FROM tickets t
      LEFT JOIN users creator ON creator.id = t.created_by
      LEFT JOIN users assignee ON assignee.id = t.assigned_to
+     LEFT JOIN technicians tech ON tech.id = t.assigned_technician_id
+       OR (t.assigned_technician_id IS NULL AND tech.user_id = t.assigned_to)
      LEFT JOIN ticket_categories category ON category.id = t.category_id
      ${where}
      ORDER BY t.created_at DESC
@@ -125,7 +133,7 @@ async function getTickets(filters = {}) {
 }
 
 async function updateTicket(ticketId, fields, client = pool) {
-  const allowedFields = ['status', 'priority', 'category_id', 'assigned_to', 'due_at', 'resolved_at', 'closed_at'];
+  const allowedFields = ['status', 'priority', 'category_id', 'assigned_to', 'assigned_technician_id', 'due_at', 'resolved_at', 'closed_at'];
   const updates = Object.entries(fields).filter(([key]) => allowedFields.includes(key));
   if (!updates.length) return null;
   const values = updates.map(([, value]) => value);
@@ -153,7 +161,7 @@ async function addActivity(activity, client = pool) {
 }
 
 async function getTicketStatistics(filters = {}) {
-  const conditions = [];
+  const conditions = ["validation_status = 'approved'"];
   const values = [];
   if (filters.createdBy !== undefined) {
     values.push(filters.createdBy);
@@ -161,7 +169,8 @@ async function getTicketStatistics(filters = {}) {
   }
   if (filters.agentId !== undefined) {
     values.push(filters.agentId);
-    conditions.push(`(assigned_to = $${values.length} OR assigned_to IS NULL)`);
+    conditions.push(`(assigned_to = $${values.length}
+      OR (assigned_to IS NULL AND assigned_technician_id IS NULL))`);
   }
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const result = await pool.query(
@@ -171,7 +180,9 @@ async function getTicketStatistics(filters = {}) {
             COUNT(*) FILTER (WHERE status = 'In Progress')::int AS in_progress,
             COUNT(*) FILTER (WHERE status = 'Resolved')::int AS resolved,
             COUNT(*) FILTER (WHERE status = 'Closed')::int AS closed,
-            COUNT(*) FILTER (WHERE due_at < CURRENT_TIMESTAMP AND status NOT IN ('Resolved', 'Closed'))::int AS overdue
+            COUNT(*) FILTER (WHERE due_at < CURRENT_TIMESTAMP AND status NOT IN ('Resolved', 'Closed'))::int AS overdue,
+            COUNT(*) FILTER (WHERE status IN ('Open', 'In Progress')
+              AND assigned_technician_id IS NULL AND assigned_to IS NULL)::int AS unassigned
      FROM tickets ${where}`,
     values
   );

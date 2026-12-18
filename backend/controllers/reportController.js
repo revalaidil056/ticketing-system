@@ -12,12 +12,16 @@ async function loadReportData() {
   const result = await db.query(
     `SELECT t.id, t.ticket_number, t.ticket_type, t.subject, t.department, t.nama_aset,
             t.detail_permintaan, t.deskripsi_gangguan, t.description, t.status,
-            t.priority, t.created_at, t.due_at, u.name AS creator_name, a.name AS assigned_name,
+            t.priority, t.created_at, t.due_at, u.name AS creator_name,
+            COALESCE(tech.name, a.name) AS assigned_name,
             category.name AS category_name
      FROM tickets t
      LEFT JOIN users u ON u.id = t.created_by
      LEFT JOIN users a ON a.id = t.assigned_to
+     LEFT JOIN technicians tech ON tech.id = t.assigned_technician_id
+       OR (t.assigned_technician_id IS NULL AND tech.user_id = t.assigned_to)
      LEFT JOIN ticket_categories category ON category.id = t.category_id
+     WHERE t.validation_status = 'approved'
      ORDER BY t.created_at DESC`
   );
   return result.rows;
@@ -37,8 +41,8 @@ exports.getStatistics = async (req, res) => {
   try {
     const [totals, byStatus, byType] = await Promise.all([
       ticketModel.getTicketStatistics(),
-      db.query('SELECT status, COUNT(*)::int AS count FROM tickets GROUP BY status ORDER BY status'),
-      db.query('SELECT ticket_type, COUNT(*)::int AS count FROM tickets GROUP BY ticket_type ORDER BY ticket_type')
+      db.query("SELECT status, COUNT(*)::int AS count FROM tickets WHERE validation_status = 'approved' GROUP BY status ORDER BY status"),
+      db.query("SELECT ticket_type, COUNT(*)::int AS count FROM tickets WHERE validation_status = 'approved' GROUP BY ticket_type ORDER BY ticket_type")
     ]);
     res.json({ success: true, data: { ...totals, byStatus: byStatus.rows, byType: byType.rows } });
   } catch (error) {

@@ -2,6 +2,8 @@ const db = require('../config/db');
 const ticketModel = require('../models/ticketModel');
 const categoryModel = require('../models/categoryModel');
 const { storeAttachment, removeTemporaryUpload } = require('../utils/attachment');
+const { notifyUsers } = require('../utils/notificationService');
+const { publishTicketUpdate } = require('../utils/ticketEvents');
 
 const ticketStatuses = ['Open', 'In Progress', 'Resolved', 'Closed'];
 const priorities = ['Low', 'Medium', 'High', 'Critical'];
@@ -13,7 +15,8 @@ function respondError(res, error, message) {
 }
 function canAccessTicket(user, ticket) {
   if (user.role === 'admin') return true;
-  if (user.role === 'agent') return ticket.assigned_to === user.id || ticket.assigned_to === null;
+  if (user.role === 'agent') return ticket.assigned_to === user.id ||
+    (ticket.assigned_to === null && ticket.assigned_technician_id === null);
   return ticket.created_by === user.id;
 }
 
@@ -79,6 +82,17 @@ exports.getStatistics = async (req, res) => {
 };
 
 exports.createTicket = async (req, res) => {
+  if (req.user.role === 'admin') {
+    try {
+      await removeTemporaryUpload(req.file);
+    } catch (error) {
+      console.error('Upload cleanup error:', error.message);
+    }
+    return res.status(403).json({
+      success: false,
+      message: 'Administrator tidak diperbolehkan membuat tiket. Pengajuan tiket dilakukan melalui halaman publik.'
+    });
+  }
   const { ticket_type, subject, department, detail_permintaan, nama_aset, deskripsi_gangguan, category_id, priority } = req.body;
   if (!['request', 'issue'].includes(ticket_type) || typeof subject !== 'string' || !subject.trim() ||
       typeof department !== 'string' || !department.trim()) {
@@ -154,19 +168,20 @@ exports.getTicket = async (req, res) => {
 };
 
 exports.updateTicket = async (req, res) => {
-  const { status, priority, category_id, assigned_to, reopen_reason, solution_note } = req.body;
+  const { status, priority, category_id, assigned_to, assigned_technician_id, reopen_reason, solution_note } = req.body;
   if (status !== undefined && !ticketStatuses.includes(status)) return res.status(400).json({ success: false, message: 'Status tiket tidak valid' });
   if (priority !== undefined && !priorities.includes(priority)) return res.status(400).json({ success: false, message: 'Prioritas tidak valid' });
   if (category_id !== undefined && category_id !== null && !/^\d+$/.test(String(category_id))) return res.status(400).json({ success: false, message: 'Kategori tidak valid' });
   if (assigned_to !== undefined && assigned_to !== null && assigned_to !== '' && !/^\d+$/.test(String(assigned_to))) return res.status(400).json({ success: false, message: 'PIC tidak valid' });
+  if (assigned_technician_id !== undefined && assigned_technician_id !== null && assigned_technician_id !== '' && !/^\d+$/.test(String(assigned_technician_id))) return res.status(400).json({ success: false, message: 'Teknisi tidak valid' });
   if (reopen_reason !== undefined && (typeof reopen_reason !== 'string' || reopen_reason.trim().length > 2000)) return res.status(400).json({ success: false, message: 'Alasan reopen maksimal 2000 karakter' });
   if (solution_note !== undefined && (typeof solution_note !== 'string' || solution_note.trim().length > 5000)) return res.status(400).json({ success: false, message: 'Catatan solusi maksimal 5000 karakter' });
   if (status === 'Open' && reopen_reason !== undefined && !reopen_reason.trim()) return res.status(400).json({ success: false, message: 'Alasan reopen wajib diisi' });
-  if (Object.keys(req.body).every((key) => !['status', 'priority', 'category_id', 'assigned_to', 'reopen_reason', 'solution_note'].includes(key))) {
+  if (Object.keys(req.body).every((key) => !['status', 'priority', 'category_id', 'assigned_to', 'assigned_technician_id', 'reopen_reason', 'solution_note'].includes(key))) {
     return res.status(400).json({ success: false, message: 'Tidak ada perubahan tiket yang valid' });
   }
   try {
-    const updated = await db.transaction(async (client) => {
+    const outcome = await db.transaction(async (client) => {
       const current = await ticketModel.getTicketById(req.params.id, client, true);
       if (!current || !canAccessTicket(req.user, current)) return null;
       if (req.user.role === 'user') {
@@ -176,6 +191,11 @@ exports.updateTicket = async (req, res) => {
       }
       if (req.user.role === 'agent' && assigned_to !== undefined && Number(assigned_to) !== req.user.id) {
         const error = new Error('Agent hanya dapat mengambil assignment untuk dirinya sendiri');
+        error.status = 403;
+        throw error;
+      }
+      if (req.user.role !== 'admin' && assigned_technician_id !== undefined) {
+        const error = new Error('Hanya Admin yang dapat memilih teknisi');
         error.status = 403;
         throw error;
       }
@@ -198,7 +218,25 @@ exports.updateTicket = async (req, res) => {
         }
         changes.category_id = category?.id || null;
       }
-      if (assigned_to !== undefined) {
+      if (assigned_technician_id !== undefined) {
+        if (assigned_technician_id === null || assigned_technician_id === '') {
+          changes.assigned_technician_id = null;
+          changes.assigned_to = null;
+        } else {
+          const technician = await client.query(
+            'SELECT id, name, user_id FROM technicians WHERE id = $1 AND is_active = TRUE',
+            [assigned_technician_id]
+          );
+          if (!technician.rows.length) {
+            const error = new Error('Teknisi tidak tersedia');
+            error.status = 400;
+            throw error;
+          }
+          changes.assigned_technician_id = technician.rows[0].id;
+          changes.assigned_to = technician.rows[0].user_id;
+          assigneeLabel = technician.rows[0].name;
+        }
+      } else if (assigned_to !== undefined) {
         if (assigned_to === null || assigned_to === '') {
           changes.assigned_to = null;
         } else {
@@ -234,6 +272,7 @@ exports.updateTicket = async (req, res) => {
 
       const ticket = await ticketModel.updateTicket(current.id, changes, client);
       if (!ticket) return null;
+      const notificationEvents = [];
       if (status && status !== current.status) {
         await ticketModel.addActivity({
           ticketId: current.id, actorId: req.user.id,
@@ -241,6 +280,12 @@ exports.updateTicket = async (req, res) => {
           oldValue: current.status, newValue: status,
           note: status === 'Open' ? reopen_reason?.trim() : null
         }, client);
+        notificationEvents.push({
+          userIds: [current.created_by],
+          title: 'Status tiket diperbarui',
+          message: `${current.ticket_number}: status tiket berubah menjadi ${status}.`,
+          type: 'ticket_status'
+        });
       }
       if (priority && priority !== current.priority) {
         await ticketModel.addActivity({
@@ -254,12 +299,21 @@ exports.updateTicket = async (req, res) => {
           oldValue: current.category_name || '', newValue: category_id ? String(category_id) : ''
         }, client);
       }
-      if (assigned_to !== undefined && Number(current.assigned_to) !== Number(changes.assigned_to)) {
+      if ((assigned_to !== undefined || assigned_technician_id !== undefined) &&
+          (Number(current.assigned_to) !== Number(changes.assigned_to) ||
+           Number(current.assigned_technician_id) !== Number(changes.assigned_technician_id))) {
+        const nextAssignee = assigneeLabel || (changes.assigned_to ? String(changes.assigned_to) : null);
         await ticketModel.addActivity({
           ticketId: current.id, actorId: req.user.id, action: 'assignment_changed',
           oldValue: current.assigned_name || 'Unassigned',
-          newValue: changes.assigned_to ? assigneeLabel : 'Unassigned'
+          newValue: nextAssignee || 'Unassigned'
         }, client);
+        notificationEvents.push({
+          userIds: [current.created_by, changes.assigned_to],
+          title: 'Penugasan tiket diperbarui',
+          message: `${current.ticket_number}: ${nextAssignee ? `PIC ditugaskan kepada ${nextAssignee}.` : 'PIC tiket dihapus.'}`,
+          type: 'ticket_assignment'
+        });
       }
       if (solution_note?.trim()) {
         await ticketModel.addActivity({
@@ -267,10 +321,19 @@ exports.updateTicket = async (req, res) => {
           note: solution_note.trim()
         }, client);
       }
-      return ticket;
+      return { ticket, notificationEvents };
     });
-    if (!updated) return res.status(404).json({ success: false, message: 'Tiket tidak ditemukan' });
-    res.json({ success: true, message: 'Tiket berhasil diperbarui', data: updated });
+    if (!outcome) return res.status(404).json({ success: false, message: 'Tiket tidak ditemukan' });
+    for (const event of outcome.notificationEvents) {
+      await notifyUsers(event.userIds, {
+        ticketId: outcome.ticket.id,
+        title: event.title,
+        message: event.message,
+        type: event.type
+      }, req.user.id);
+    }
+    if (status !== undefined || assigned_to !== undefined || assigned_technician_id !== undefined) publishTicketUpdate(outcome.ticket.id);
+    res.json({ success: true, message: 'Tiket berhasil diperbarui', data: outcome.ticket });
   } catch (error) {
     respondError(res, error, 'Gagal memperbarui tiket');
   }

@@ -2,6 +2,8 @@ const db = require('../config/db');
 const ticketModel = require('../models/ticketModel');
 const { canAccessTicket } = require('./ticketController');
 const { storeAttachment, removeTemporaryUpload } = require('../utils/attachment');
+const { notifyUsers } = require('../utils/notificationService');
+const { publishTicketUpdate } = require('../utils/ticketEvents');
 
 async function findAccessibleTicket(ticketId, user) {
   const ticket = await ticketModel.getTicketById(ticketId);
@@ -44,7 +46,7 @@ exports.create = async (req, res) => {
     return res.status(403).json({ success: false, message: 'Internal note hanya dapat dibuat petugas' });
   }
   try {
-    const comment = await db.transaction(async (client) => {
+    const result = await db.transaction(async (client) => {
       const ticket = await ticketModel.getTicketById(req.params.id, client, true);
       if (!ticket || !canAccessTicket(req.user, ticket)) {
         const error = new Error('Tiket tidak ditemukan');
@@ -68,9 +70,21 @@ exports.create = async (req, res) => {
         newValue: isInternal ? 'Internal note ditambahkan' : 'Balasan ditambahkan',
         isInternal
       }, client);
-      return result.rows[0];
+      return { comment: result.rows[0], ticket };
     });
-    res.status(201).json({ success: true, data: comment });
+    if (!isInternal) {
+      const recipients = ['admin', 'agent'].includes(req.user.role)
+        ? [result.ticket.created_by]
+        : [result.ticket.assigned_to];
+      await notifyUsers(recipients, {
+        ticketId: result.ticket.id,
+        title: 'Balasan baru pada tiket',
+        message: `${result.ticket.ticket_number}: ada balasan baru pada percakapan tiket.`,
+        type: 'comment'
+      }, req.user.id);
+      publishTicketUpdate(result.ticket.id);
+    }
+    res.status(201).json({ success: true, data: result.comment });
   } catch (error) {
     await removeTemporaryUpload(req.file).catch((cleanupError) => console.error('Upload cleanup error:', cleanupError.message));
     console.error('Error creating ticket comment:', error.message);
