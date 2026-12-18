@@ -26,10 +26,13 @@ export function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to={user.role === 'user' ? '/' : '/dashboard'} replace />;
   const submit = async (event) => {
     event.preventDefault(); setError(''); setBusy(true);
-    try { await login(form); navigate('/dashboard'); }
+    try {
+      const signedInUser = await login(form);
+      navigate(signedInUser.role === 'user' ? '/' : '/dashboard');
+    }
     catch (err) { setError(getErrorMessage(err)); }
     finally { setBusy(false); }
   };
@@ -49,10 +52,13 @@ export function Register() {
   const [form, setForm] = useState({ name: '', email: '', department: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to={user.role === 'user' ? '/' : '/dashboard'} replace />;
   const submit = async (event) => {
     event.preventDefault(); setError(''); setBusy(true);
-    try { await register(form); navigate('/dashboard'); }
+    try {
+      const registeredUser = await register(form);
+      navigate(registeredUser.role === 'user' ? '/' : '/dashboard');
+    }
     catch (err) { setError(getErrorMessage(err)); }
     finally { setBusy(false); }
   };

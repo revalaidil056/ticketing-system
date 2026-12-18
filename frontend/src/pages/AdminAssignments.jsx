@@ -1,0 +1,122 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import api, { getErrorMessage } from '../api';
+import FilterPopover from '../components/FilterPopover';
+
+const normalizePhone = (value) => {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+  return digits;
+};
+
+export default function AdminAssignments() {
+  const [tab, setTab] = useState('unassigned');
+  const [tickets, setTickets] = useState([]);
+  const [workload, setWorkload] = useState([]);
+  const [technicians, setTechnicians] = useState([]);
+  const [filters, setFilters] = useState({ status: '', priority: '', search: '', technician_id: '' });
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkTechnician, setBulkTechnician] = useState('');
+  const [rowTechnicians, setRowTechnicians] = useState({});
+  const [notes, setNotes] = useState({});
+  const [unassignedCount, setUnassignedCount] = useState(0);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [assignments, techs] = await Promise.all([
+        api.get('/admin/assignments', { params: { assignment: tab, ...filters } }),
+        api.get('/admin/technicians', { params: { active_only: true } })
+      ]);
+      setTickets(assignments.data.data);
+      setWorkload(assignments.data.workload);
+      setUnassignedCount(assignments.data.unassignedCount);
+      setTechnicians(techs.data.data);
+      setSelectedIds([]);
+      setError('');
+    } catch (err) { setError(getErrorMessage(err)); }
+  }, [tab, filters]);
+  useEffect(() => { load(); }, [load]);
+
+  const resetFilters = () => setFilters({ status: '', priority: '', search: '', technician_id: '' });
+  const activeCount = Object.values(filters).filter(Boolean).length;
+  const toggleSelected = (id) => setSelectedIds((ids) => ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
+  const selectVisible = (checked) => setSelectedIds(checked ? tickets.map((ticket) => ticket.id) : []);
+  const assignOne = async (ticket) => {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await api.patch(`/admin/assignments/${ticket.id}/assign`, {
+        technician_id: rowTechnicians[ticket.id] ?? ticket.assigned_technician_id ?? null,
+        dispatch_note: notes[ticket.id] || ''
+      });
+      setNotice(`PIC tiket ${ticket.ticket_number} diperbarui.`);
+      await load();
+    } catch (err) { setError(getErrorMessage(err)); }
+    finally { setBusy(false); }
+  };
+  const bulkAssign = async () => {
+    if (!selectedIds.length || !bulkTechnician) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const { data } = await api.post('/admin/assignments/bulk-assign', { ticket_ids: selectedIds, technician_id: bulkTechnician });
+      setNotice(`${data.data.assigned_count} tiket ditugaskan kepada ${data.data.technician}.`);
+      await load();
+    } catch (err) { setError(getErrorMessage(err)); }
+    finally { setBusy(false); }
+  };
+  const copyInfo = async (ticket) => {
+    const tech = technicians.find((item) => String(item.id) === String(rowTechnicians[ticket.id] || ticket.assigned_technician_id));
+    const text = `XYZ Helpdesk\nTiket: ${ticket.ticket_number}\nSubjek: ${ticket.subject}\nPrioritas: ${ticket.priority}\nStatus: ${ticket.status}\nPIC: ${tech?.name || ticket.assigned_name || 'Belum ditugaskan'}`;
+    try { await navigator.clipboard.writeText(text); setNotice('Info tugas disalin.'); }
+    catch { setError('Gagal menyalin info tugas. Periksa izin clipboard browser.'); }
+  };
+  const visibleTickets = useMemo(() => tickets, [tickets]);
+
+  return <div>
+    <div className="mb-6"><p className="text-sm text-slate-500">Operasional</p><h1 className="page-title">Pembagian Tugas PIC</h1><p className="mt-1 text-sm text-slate-500">Atur penanggung jawab untuk tiket aktif yang sudah divalidasi.</p></div>
+    {error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+    {notice && <div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</div>}
+    <section className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {workload.map((tech) => <button key={tech.id} type="button" onClick={() => { setTab('assigned'); setFilters((current) => ({ ...current, technician_id: String(tech.id) })); }} className="surface-card text-left transition hover:border-blue-200">
+        <p className="font-semibold text-ink">{tech.name}</p><p className="mt-1 text-sm text-slate-500">{tech.active_count} aktif · {tech.open_count} Open · {tech.in_progress_count} In Progress</p><p className="mt-1 text-xs text-red-600">{tech.overdue_count} melewati SLA</p>
+      </button>)}
+      {!workload.length && <div className="surface-card text-sm text-slate-500">Belum ada teknisi aktif. Tambahkan teknisi di menu Teknisi / PIC.</div>}
+    </section>
+    <section className="surface-card">
+      <div className="mb-4 flex flex-wrap items-center gap-3" role="tablist" aria-label="Status penugasan">
+        {[['unassigned', `Belum Ditugaskan (${unassignedCount})`], ['assigned', 'Sudah Ditugaskan'], ['all', 'Semua Aktif']].map(([value, label]) => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === value ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600'}`}>{label}</button>)}
+      </div>
+      <div className="mb-4 flex items-center gap-3">
+        <input aria-label="Cari tiket" className="field-input !mt-0 max-w-sm flex-1" placeholder="Cari nomor atau subjek..." value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
+        <FilterPopover activeCount={activeCount} onReset={resetFilters}>
+          <label className="filter-field-label">Status<select className="field-input !mt-0" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}><option value="">Semua status aktif</option><option>Open</option><option>In Progress</option></select></label>
+          <label className="filter-field-label">Prioritas<select className="field-input !mt-0" value={filters.priority} onChange={(e) => setFilters({ ...filters, priority: e.target.value })}><option value="">Semua prioritas</option>{['Low', 'Medium', 'High', 'Critical'].map((value) => <option key={value}>{value}</option>)}</select></label>
+          <label className="filter-field-label sm:col-span-2">Teknisi<select className="field-input !mt-0" value={filters.technician_id} onChange={(e) => setFilters({ ...filters, technician_id: e.target.value })}><option value="">Semua teknisi</option>{technicians.map((tech) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}</select></label>
+        </FilterPopover>
+      </div>
+      {selectedIds.length > 0 && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-blue-50 p-3">
+        <span className="text-sm font-semibold text-ink">{selectedIds.length} tiket dipilih</span>
+        <select aria-label="Teknisi untuk bulk assign" className="field-input !mt-0 max-w-xs" value={bulkTechnician} onChange={(e) => setBulkTechnician(e.target.value)}><option value="">Pilih teknisi</option>{technicians.map((tech) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}</select>
+        <button disabled={busy || !bulkTechnician} onClick={bulkAssign} className="primary-button">Bulk Assign</button>
+      </div>}
+      <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm">
+        <thead><tr className="border-b border-slate-100 text-xs uppercase text-slate-400"><th className="pb-3"><input type="checkbox" aria-label="Pilih semua tiket terlihat" checked={tickets.length > 0 && selectedIds.length === tickets.length} onChange={(e) => selectVisible(e.target.checked)} /></th><th className="pb-3">Tiket</th><th className="pb-3">Pemohon</th><th className="pb-3">Status / Prioritas</th><th className="pb-3">PIC</th><th className="pb-3">Catatan dispatch</th><th className="pb-3">Aksi</th></tr></thead>
+        <tbody>{visibleTickets.map((ticket) => {
+          const technician = technicians.find((item) => String(item.id) === String(rowTechnicians[ticket.id] || ticket.assigned_technician_id));
+          const wa = technician?.phone_wa ? `https://wa.me/${normalizePhone(technician.phone_wa)}?text=${encodeURIComponent(`Tiket ${ticket.ticket_number}: ${ticket.subject}`)}` : '';
+          return <tr key={ticket.id} className="border-b border-slate-50 align-top">
+            <td className="py-4"><input type="checkbox" aria-label={`Pilih ${ticket.ticket_number}`} checked={selectedIds.includes(ticket.id)} onChange={() => toggleSelected(ticket.id)} /></td>
+            <td className="py-4"><p className="font-semibold text-ink">{ticket.ticket_number}</p><p className="mt-1 max-w-56 text-xs text-slate-500">{ticket.subject}</p></td>
+            <td className="py-4 text-slate-600">{ticket.creator_name || ticket.reporter_name || '—'}</td>
+            <td className="py-4"><p>{ticket.status}</p><p className="mt-1 text-xs text-slate-500">{ticket.priority}{ticket.overdue && <span className="ml-1 text-red-600">· SLA lewat</span>}</p></td>
+            <td className="py-4"><select aria-label={`PIC ${ticket.ticket_number}`} className="field-input !mt-0 min-w-44" value={rowTechnicians[ticket.id] ?? ticket.assigned_technician_id ?? ''} onChange={(e) => setRowTechnicians({ ...rowTechnicians, [ticket.id]: e.target.value })}><option value="">Belum ditugaskan</option>{technicians.map((tech) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}</select></td>
+            <td className="py-4"><input className="field-input !mt-0" placeholder="Opsional" value={notes[ticket.id] || ''} onChange={(e) => setNotes({ ...notes, [ticket.id]: e.target.value })} /></td>
+            <td className="py-4"><div className="flex flex-wrap gap-2"><button disabled={busy} onClick={() => assignOne(ticket)} className="primary-button !px-3 !py-2 text-xs">Simpan PIC</button><button onClick={() => copyInfo(ticket)} className="secondary-button !px-3 !py-2 text-xs">Salin Info Tugas</button>{wa && <a href={wa} target="_blank" rel="noreferrer" className="secondary-button !px-3 !py-2 text-xs">Kirim via WA</a>}</div></td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      {!tickets.length && <p className="py-8 text-center text-sm text-slate-400">Tidak ada tiket yang cocok.</p>}
+    </section>
+  </div>;
+}

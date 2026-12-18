@@ -5,8 +5,8 @@ import api, { getErrorMessage } from '../api';
 const allowedAttachmentTypes = '.png,.jpg,.jpeg,.webp,.pdf';
 
 export default function NewTicket() {
-  const [params] = useSearchParams();
-  const type = params.get('type') === 'request' ? 'request' : 'issue';
+  const [params, setParams] = useSearchParams();
+  const type = params.get('type') === 'issue' ? 'issue' : 'request';
   const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
   const [form, setForm] = useState({
@@ -22,6 +22,11 @@ export default function NewTicket() {
       .catch((err) => setError(getErrorMessage(err)));
   }, []);
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  const chooseType = (nextType) => {
+    const nextParams = new URLSearchParams(params);
+    nextParams.set('type', nextType);
+    setParams(nextParams, { replace: true });
+  };
   const submit = async (event) => {
     event.preventDefault(); setError(''); setBusy(true);
     if (attachment && attachment.size > 5 * 1024 * 1024) {
@@ -38,9 +43,20 @@ export default function NewTicket() {
   };
   return <div className="mx-auto max-w-3xl">
     <Link to="/tickets" className="text-sm font-semibold text-slate-500 hover:text-brand">← Kembali ke riwayat</Link>
-    <div className="mb-6 mt-5"><p className="text-sm text-brand">{type === 'request' ? 'Permintaan layanan' : 'Laporan gangguan'}</p><h1 className="page-title">{type === 'request' ? 'Buat ticket request' : 'Buat ticket issue'}</h1><p className="mt-1 text-sm text-slate-500">Tiket request dan issue mengikuti alur status yang sama, dimulai dari Open.</p></div>
+    <div className="mb-6 mt-5"><p className="text-sm text-brand">Portal layanan IT</p><h1 className="page-title">Buat tiket baru</h1><p className="mt-1 text-sm text-slate-500">Pilih jenis tiket. Semua tiket mengikuti alur status yang sama dan dimulai dari Open.</p></div>
     <form onSubmit={submit} className="surface-card space-y-5">
       {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+      <div>
+        <p className="field-label">Jenis tiket</p>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2" role="group" aria-label="Pilih jenis tiket">
+          <button type="button" aria-pressed={type === 'request'} onClick={() => chooseType('request')} className={`rounded-xl border p-4 text-left transition ${type === 'request' ? 'border-brand bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 hover:bg-slate-50'}`}>
+            <span className="block font-semibold text-ink">Permintaan Layanan</span><span className="mt-1 block text-sm font-normal text-slate-500">Akses, instalasi, atau layanan IT yang dibutuhkan.</span>
+          </button>
+          <button type="button" aria-pressed={type === 'issue'} onClick={() => chooseType('issue')} className={`rounded-xl border p-4 text-left transition ${type === 'issue' ? 'border-brand bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 hover:bg-slate-50'}`}>
+            <span className="block font-semibold text-ink">Laporkan Gangguan</span><span className="mt-1 block text-sm font-normal text-slate-500">Kerusakan atau kendala pada perangkat dan layanan IT.</span>
+          </button>
+        </div>
+      </div>
       <label className="field-label">Subjek<input className="field-input" required maxLength={255} placeholder="Ringkasan kebutuhan atau kendala" value={form.subject} onChange={set('subject')} /></label>
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="field-label">Departemen<input className="field-input" required maxLength={100} placeholder="Nama departemen" value={form.department} onChange={set('department')} /></label>

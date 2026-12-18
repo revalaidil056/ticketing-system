@@ -27,6 +27,7 @@ export default function TicketDetail() {
   const [attachments, setAttachments] = useState([]);
   const [categories, setCategories] = useState([]);
   const [agents, setAgents] = useState([]);
+  const [technicians, setTechnicians] = useState([]);
   const [commentBody, setCommentBody] = useState('');
   const [internalNote, setInternalNote] = useState(false);
   const [commentFile, setCommentFile] = useState(null);
@@ -45,6 +46,7 @@ export default function TicketDetail() {
         api.get('/categories')
       ];
       if (isStaff) requests.push(api.get('/users/agents'));
+      if (user.role === 'admin') requests.push(api.get('/admin/technicians', { params: { active_only: true } }));
       const responses = await Promise.all(requests);
       setTicket(responses[0].data.data);
       setComments(responses[1].data.data);
@@ -52,6 +54,7 @@ export default function TicketDetail() {
       setAttachments(responses[3].data.data);
       setCategories(responses[4].data.data);
       if (isStaff) setAgents(responses[5].data.data);
+      if (user.role === 'admin') setTechnicians(responses[6].data.data);
       setError('');
     } catch (err) { setError(getErrorMessage(err)); }
   }, [id, isStaff]);
@@ -63,10 +66,13 @@ export default function TicketDetail() {
       priority: ticket.priority,
       category_id: ticket.category_id ? String(ticket.category_id) : '',
       assigned_to: ticket.assigned_to ? String(ticket.assigned_to) : '',
+      assigned_technician_id: ticket.assigned_technician_id
+        ? String(ticket.assigned_technician_id)
+        : String(technicians.find((technician) => String(technician.user_id) === String(ticket.assigned_to))?.id || ''),
       reopen_reason: '',
       solution_note: ''
     });
-  }, [ticket]);
+  }, [ticket, technicians]);
 
   const unthreadedAttachments = useMemo(() => attachments.filter((item) => !item.comment_id), [attachments]);
   const selectableAgents = user.role === 'admin' ? agents : agents.filter((agent) => agent.id === user.id);
@@ -96,7 +102,9 @@ export default function TicketDetail() {
         reopen_reason: updates.reopen_reason,
         solution_note: updates.solution_note
       };
-      if (user.role === 'admin' || updates.assigned_to) {
+      if (user.role === 'admin') {
+        payload.assigned_technician_id = updates.assigned_technician_id || null;
+      } else if (updates.assigned_to) {
         payload.assigned_to = updates.assigned_to || null;
       }
       await api.patch(`/tickets/${id}`, payload);
@@ -142,7 +150,9 @@ export default function TicketDetail() {
         <label className="field-label">Status<select className="field-input" value={updates.status || ''} onChange={(e) => setUpdates({ ...updates, status: e.target.value })}>{['Open', 'In Progress', 'Resolved', 'Closed'].map((value) => <option key={value}>{value}</option>)}</select></label>
         <label className="field-label">Prioritas<select className="field-input" value={updates.priority || ''} onChange={(e) => setUpdates({ ...updates, priority: e.target.value })}>{['Low', 'Medium', 'High', 'Critical'].map((value) => <option key={value}>{value}</option>)}</select></label>
         <label className="field-label">Kategori<select className="field-input" value={updates.category_id || ''} onChange={(e) => setUpdates({ ...updates, category_id: e.target.value })}><option value="">Tanpa kategori</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-        <label className="field-label">PIC (agent)<select className="field-input" value={updates.assigned_to || ''} onChange={(e) => setUpdates({ ...updates, assigned_to: e.target.value })}><option value="">Belum ditugaskan</option>{selectableAgents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select></label>
+        {user.role === 'admin'
+          ? <label className="field-label">PIC / Teknisi<select className="field-input" value={updates.assigned_technician_id || ''} onChange={(e) => setUpdates({ ...updates, assigned_technician_id: e.target.value })}><option value="">Belum ditugaskan</option>{technicians.map((technician) => <option key={technician.id} value={technician.id}>{technician.name}</option>)}</select></label>
+          : <label className="field-label">PIC (agent)<select className="field-input" value={updates.assigned_to || ''} onChange={(e) => setUpdates({ ...updates, assigned_to: e.target.value })}><option value="">Belum ditugaskan</option>{selectableAgents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select></label>}
         {updates.status === 'Open' && ['Resolved', 'Closed'].includes(ticket.status) && <label className="field-label sm:col-span-2">Alasan reopen<textarea className="field-input" required value={updates.reopen_reason || ''} onChange={(e) => setUpdates({ ...updates, reopen_reason: e.target.value })} /></label>}
         <label className="field-label sm:col-span-2">Catatan solusi (opsional)<textarea className="field-input" value={updates.solution_note || ''} onChange={(e) => setUpdates({ ...updates, solution_note: e.target.value })} /></label>
         <div className="sm:col-span-2 lg:col-span-3"><button disabled={busy} className="primary-button">{busy ? 'Menyimpan...' : 'Simpan perubahan'}</button></div>

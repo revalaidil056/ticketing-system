@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({ baseURL: '/api' });
+export const publicApi = axios.create({ baseURL: '/api/public' });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('ticketing_token');
