@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { getErrorMessage, publicApi } from '../api';
+import { Plus, Search } from '../components/Icons';
 
 export default function Faq() {
   const [allFaqs, setAllFaqs] = useState([]);
@@ -66,7 +67,10 @@ export default function Faq() {
     <section className="surface-card mt-6">
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
         <label className="sr-only" htmlFor="faq-search">Cari panduan</label>
-        <input id="faq-search" className="field-input !mt-0 flex-1" type="search" placeholder="Cari pertanyaan atau solusi..." value={search} onChange={(event) => setSearch(event.target.value)} />
+        <div className="relative flex-1">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input id="faq-search" className="field-input !mt-0 pl-9" type="search" placeholder="Cari pertanyaan atau solusi..." value={search} onChange={(event) => setSearch(event.target.value)} />
+        </div>
         <label className="sr-only" htmlFor="faq-category">Filter kategori</label>
         <select id="faq-category" className="field-input !mt-0 sm:max-w-60" value={category} onChange={(event) => setCategory(event.target.value)}>
           <option value="">Semua kategori</option>
@@ -91,7 +95,7 @@ export default function Faq() {
 
     <section className="mt-6 flex flex-col gap-4 rounded-2xl border border-brand/15 bg-brand-tint p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
       <div><h2 className="font-bold text-ink">Belum menemukan solusi?</h2><p className="mt-1 text-sm text-slate-600">Buat laporan baru agar tim IT dapat membantu Anda.</p></div>
-      <Link to="/lapor" className="primary-button shrink-0">Buat Laporan Baru</Link>
+      <Link to="/lapor" className="primary-button shrink-0"><Plus size={16} />Buat Laporan Baru</Link>
     </section>
   </div>;
 }

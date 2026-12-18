@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { confirmPublicTicket, getErrorMessage, postPublicTicketComment, publicApi } from '../api';
+import { confirmPublicTicket, getErrorMessage, getPublicAttachmentUrl, postPublicTicketComment, publicApi } from '../api';
+import { AlertTriangle, Check, CheckCircle2, Download, FileText, Loader2, Plus, RotateCcw, Search, Send, X } from '../components/Icons';
 
 const steps = ['Open', 'In Progress', 'Resolved', 'Closed'];
 
@@ -40,6 +41,7 @@ export default function TrackTicket() {
   const [live, setLive] = useState(false);
   const [commentBody, setCommentBody] = useState('');
   const [confirmNote, setConfirmNote] = useState('');
+  const [lightboxAttachment, setLightboxAttachment] = useState(null);
 
   const load = useCallback(async (number = ticketNumber, trackingCode = code) => {
     const { data } = await publicApi.get('/tickets/track', { params: { ticket: number, code: trackingCode } });
@@ -173,15 +175,23 @@ export default function TrackTicket() {
     <form onSubmit={submitLookup} className="surface-card mt-6 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
       <label className="field-label">Nomor Tiket<input className="field-input h-10 code-ticket" value={ticketNumber} onChange={(e) => setTicketNumber(e.target.value)} placeholder="TKT-2026-0001" /></label>
       <label className="field-label">Kode Lacak<input className="field-input h-10 code-ticket" value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX-XXXX" /></label>
-      <button disabled={busy} className="primary-button h-10">{busy ? 'Memeriksa...' : 'Lacak Tiket'}</button>
+      <button disabled={busy} className="primary-button h-10">{busy ? <Loader2 size={16} /> : <Search size={16} />}{busy ? 'Memeriksa...' : 'Lacak Tiket'}</button>
     </form>
-    {error && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
+    {error && <div role="alert" className="mt-5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+      <div className="flex items-start gap-2.5"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-red-600" /><span>{error}</span></div>
+      <button type="button" onClick={() => { setError(''); setTicketNumber(''); setCode(''); setParams(new URLSearchParams()); }} className="btn-secondary !h-8 px-3 text-xs"><RotateCcw size={14} />Reset Pencarian</button>
+    </div>}
+    {!ticket && !busy && !error && <div className="mt-6 rounded-xl border border-slate-200/80 bg-white p-8 text-center">
+      <Search size={24} className="mx-auto text-slate-400" />
+      <p className="mt-3 text-sm font-semibold text-ink">Belum ada tiket yang ditampilkan</p>
+      <p className="mt-1 text-sm text-slate-500">Masukkan Nomor Tiket dan Kode Lacak di atas untuk melihat progres dan percakapan.</p>
+    </div>}
     {ticket && <section className="surface-card mt-6">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-brand"><span className="code-ticket">{ticket.ticket_number}</span> · {ticket.type} · {ticket.category || 'Tanpa kategori'}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#07213E]"><span className="code-ticket">{ticket.ticket_number}</span> · {ticket.type} · {ticket.category || 'Tanpa kategori'}</p>
           <h2 className="mt-2 text-2xl font-bold text-ink">{ticket.subject}</h2>
-          {ticket.parent_ticket_number && <p className="mt-2 inline-flex rounded-full bg-brand-tint px-3 py-1 text-xs font-semibold text-brand">Lanjutan dari <span className="ml-1 code-ticket">{ticket.parent_ticket_number}</span></p>}
+          {ticket.parent_ticket_number && <p className="mt-2 inline-flex rounded-full bg-brand-tint px-3 py-1 text-xs font-semibold text-[#07213E]">Lanjutan dari <span className="ml-1 code-ticket">{ticket.parent_ticket_number}</span></p>}
         </div>
         <div className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"><span className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-600' : 'bg-amber-500'}`} />{live ? 'Live · terhubung' : 'Menghubungkan · pembaruan tiap 15 dtk'}</div>
       </div>
@@ -191,10 +201,10 @@ export default function TrackTicket() {
           const done = index <= current;
           const activeStep = index === current;
           return <div key={step} className="relative text-center">
-            {index > 0 && <span className={`absolute left-0 right-1/2 top-3 h-0.5 ${index <= current ? 'bg-brand' : 'bg-slate-200'}`} />}
-            {index < steps.length - 1 && <span className={`absolute left-1/2 right-0 top-3 h-0.5 ${index < current ? 'bg-brand' : 'bg-slate-200'}`} />}
-            <span className={`num-tabular relative mx-auto grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${done ? 'bg-brand text-white' : 'bg-slate-200 text-slate-600'} ${activeStep ? 'ring-4 ring-brand-gold/30' : ''}`}>{done ? '✓' : index + 1}</span>
-            <span className={`mt-2 block text-[11px] sm:text-sm ${activeStep ? 'font-bold text-brand' : 'font-medium text-slate-600'}`}>{step}</span>
+            {index > 0 && <span className={`absolute left-0 right-1/2 top-3 h-0.5 ${index <= current ? 'bg-[#07213E]' : 'bg-slate-200'}`} />}
+            {index < steps.length - 1 && <span className={`absolute left-1/2 right-0 top-3 h-0.5 ${index < current ? 'bg-[#07213E]' : 'bg-slate-200'}`} />}
+            <span className={`num-tabular relative mx-auto grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${done ? 'bg-[#07213E] text-white' : 'bg-slate-200 text-slate-600'} ${activeStep ? 'ring-4 ring-[#DCA83B]/40' : ''}`}>{done ? <Check size={13} /> : index + 1}</span>
+            <span className={`mt-2 block text-[11px] sm:text-sm ${activeStep ? 'font-bold text-[#07213E]' : 'font-medium text-slate-600'}`}>{step}</span>
           </div>;
         })}
       </div>
@@ -204,31 +214,41 @@ export default function TrackTicket() {
         <Info label="Pembaruan terakhir" value={ticket.updated_at ? new Date(ticket.updated_at).toLocaleString('id-ID') : '—'} tabular />
       </div>
       <div className="py-5"><h3 className="text-sm font-bold text-ink">Deskripsi</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{ticket.description || 'Tidak ada deskripsi.'}</p></div>
-      <div className="border-t border-slate-100 pt-5"><h3 className="text-sm font-bold text-ink">Aktivitas & komentar publik</h3>
-        <ol className="mt-4 space-y-3">{uniqueActivities(ticket.activities).map((item) => {
+      <div className="border-t border-slate-100 pt-5"><h3 className="text-sm font-bold text-ink">Aktivitas &amp; komentar publik</h3>
+        <ol className="mt-4 space-y-2.5">{uniqueActivities(ticket.activities).map((item) => {
           const isComment = item.kind === 'comment';
           const isReporter = item.author_type === 'reporter';
           if (isComment) {
-            return <li key={`${item.kind}-${item.id}`} className={`rounded-xl border p-4 ${isReporter ? 'border-brand/15 bg-brand-tint/60' : 'border-brand-gold/30 bg-brand-gold-soft/70'}`}>
+            return <li key={`${item.kind}-${item.id}`} className={`rounded-xl border p-4 ${isReporter ? 'border-slate-200 bg-slate-50/90' : 'border-amber-200 bg-amber-50/70'}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isReporter ? 'bg-brand text-white' : 'bg-brand-gold text-brand'}`}>
-                    {isReporter ? 'Pelapor' : 'Tim Helpdesk IT'}
-                  </span>
-                </div>
+                <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isReporter ? 'bg-[#07213E] text-white' : 'bg-[#DCA83B] text-[#07213E]'}`}>
+                  {isReporter ? 'Pelapor' : 'Tim Helpdesk IT'}
+                </span>
                 <time className="num-tabular text-xs text-slate-500">{new Date(item.created_at).toLocaleString('id-ID')}</time>
               </div>
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-ink">{item.text}</p>
+              {item.attachments?.length > 0 && <ul className="mt-3 space-y-3">
+                {item.attachments.map((attachment) => <li key={attachment.id} className="flex flex-wrap items-center gap-3">
+                  {attachment.is_image
+                    ? <button type="button" onClick={() => setLightboxAttachment(attachment)} aria-label={`Perbesar ${attachment.original_name}`}>
+                        <img src={getPublicAttachmentUrl(attachment.id, ticketNumber, code)} alt={attachment.original_name} loading="lazy" referrerPolicy="no-referrer" className="max-w-[260px] rounded-lg border border-slate-200 object-cover cursor-zoom-in" />
+                      </button>
+                    : <span className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+                        <FileText size={15} /><span className="truncate">{attachment.original_name}</span><span className="num-tabular shrink-0 text-slate-500">{formatFileSize(attachment.file_size)}</span>
+                      </span>}
+                  <a href={getPublicAttachmentUrl(attachment.id, ticketNumber, code, true)} referrerPolicy="no-referrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-[#07213E] hover:bg-slate-50"><Download size={14} />Unduh</a>
+                </li>)}
+              </ul>}
             </li>;
           }
-          return <li key={`${item.kind}-${item.id}`} className="flex gap-3 px-1">
-            <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-slate-300" />
-            <div className="min-w-0 flex-1 border-b border-slate-100 pb-3">
+          return <li key={`${item.kind}-${item.id}`} className="flex items-start gap-2.5 px-1 py-1 text-xs">
+            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-slate-300" />
+            <div className="min-w-0 flex-1 border-b border-slate-100 pb-2">
               <div className="flex flex-wrap justify-between gap-2">
-                <p className="text-xs font-semibold text-slate-700">{item.actor_name || 'Pembaruan sistem'}</p>
-                <time className="num-tabular text-xs text-slate-500">{new Date(item.created_at).toLocaleString('id-ID')}</time>
+                <p className="font-medium text-slate-600">{item.actor_name || 'Pembaruan sistem'}</p>
+                <time className="num-tabular text-slate-400">{new Date(item.created_at).toLocaleString('id-ID')}</time>
               </div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-600">{item.note || ([item.old_value, item.new_value].filter(Boolean).join(' → ')) || item.action}</p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-slate-500">{item.note || ([item.old_value, item.new_value].filter(Boolean).join(' → ')) || item.action}</p>
             </div>
           </li>;
         })}
@@ -240,7 +260,7 @@ export default function TrackTicket() {
         <form onSubmit={submitComment} className="space-y-3">
           <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-bold text-ink">Kirim Balasan</h3><span className="num-tabular text-xs text-slate-500">{commentBody.length}/1000</span></div>
           <textarea className="brand-input field-input min-h-28 w-full resize-y" maxLength={1000} value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="Tulis informasi tambahan untuk tim helpdesk..." />
-          <div className="flex justify-end"><button disabled={commentBusy || commentBody.trim().length < 2} className="btn-brand primary-button h-10">{commentBusy ? 'Mengirim...' : 'Kirim Balasan'}</button></div>
+          <div className="flex justify-end"><button disabled={commentBusy || commentBody.trim().length < 2} className="btn-brand primary-button h-10">{commentBusy ? <Loader2 size={16} /> : <Send size={16} />}{commentBusy ? 'Mengirim...' : 'Kirim Balasan'}</button></div>
         </form>
       </section>}
 
@@ -251,19 +271,30 @@ export default function TrackTicket() {
           <textarea className="brand-input field-input mt-1.5 min-h-24 w-full resize-y" maxLength={1000} value={confirmNote} onChange={(event) => setConfirmNote(event.target.value)} placeholder="Jelaskan masalah yang masih terjadi (minimal 10 karakter)" />
         </label>
         <div className="mt-3 flex flex-wrap justify-end gap-2">
-          <button type="button" disabled={confirmBusy || confirmNote.trim().length < 10} onClick={() => confirmStatus('not_resolved')} className="secondary-button h-10">Masih Bermasalah</button>
-          <button type="button" disabled={confirmBusy} onClick={() => confirmStatus('close')} className="btn-brand primary-button h-10">{confirmBusy ? 'Menyimpan...' : 'Sudah Beres'}</button>
+          <button type="button" disabled={confirmBusy || confirmNote.trim().length < 10} onClick={() => confirmStatus('not_resolved')} className="secondary-button h-10"><RotateCcw size={15} />Masih Bermasalah</button>
+          <button type="button" disabled={confirmBusy} onClick={() => confirmStatus('close')} className="btn-brand primary-button h-10">{confirmBusy ? <Loader2 size={16} /> : <CheckCircle2 size={16} />}{confirmBusy ? 'Menyimpan...' : 'Sudah Beres'}</button>
         </div>
       </section>}
 
       {ticket.status === 'Closed' && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
         <p className="text-sm text-slate-700">Jika kendala muncul kembali, buat laporan lanjutan yang tertaut ke tiket ini.</p>
-        <button type="button" onClick={createFollowUp} className="btn-brand primary-button h-10">Buat Laporan Lanjutan</button>
+        <button type="button" onClick={createFollowUp} className="btn-brand primary-button h-10"><Plus size={16} />Buat Laporan Lanjutan</button>
       </div>}
     </section>}
+    {lightboxAttachment && <div role="dialog" aria-modal="true" aria-label="Pratinjau lampiran" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setLightboxAttachment(null)}>
+      <button type="button" autoFocus aria-label="Tutup pratinjau" className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" onClick={() => setLightboxAttachment(null)}><X size={22} /></button>
+      <img src={getPublicAttachmentUrl(lightboxAttachment.id, ticketNumber, code)} alt={lightboxAttachment.original_name} referrerPolicy="no-referrer" className="max-h-[90vh] max-w-full rounded-lg object-contain" onClick={(event) => event.stopPropagation()} />
+    </div>}
   </div>;
 }
 
 function Info({ label, value, tabular = false }) {
   return <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p><p className={`mt-2 text-sm font-medium text-ink ${tabular ? 'num-tabular' : ''}`}>{value || '—'}</p></div>;
+}
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(Number(bytes)) || Number(bytes) < 0) return '';
+  return Number(bytes) < 1024 * 1024
+    ? `${Math.max(1, Math.ceil(Number(bytes) / 1024))} KB`
+    : `${(Number(bytes) / (1024 * 1024)).toFixed(1)} MB`;
 }

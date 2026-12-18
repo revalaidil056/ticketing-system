@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getErrorMessage, publicApi, submitPublicTicket } from '../api';
 import PublicAnnouncements from '../components/PublicAnnouncements';
+import { ArrowLeft, CheckCircle2, Loader2, Send, X } from '../components/Icons';
 
 const attachmentTypes = '.png,.jpg,.jpeg,.webp,.pdf';
 
@@ -51,24 +52,24 @@ export default function PublicNewTicket() {
     }
   };
   if (requestRef) return <section className="mx-auto max-w-2xl surface-card text-center">
-    <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-2xl text-emerald-700">✓</span>
+    <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-700"><CheckCircle2 size={28} /></span>
     <p className="mt-5 text-sm font-semibold text-emerald-700">Pengajuan terkirim</p>
     <h1 className="page-title">Laporan menunggu validasi Admin</h1>
     <p className="mt-3 text-sm leading-6 text-slate-600">Simpan referensi pengajuan ini. Setelah Admin meninjau laporan, Anda akan menerima nomor tiket, kode lacak, dan tautan pemantauan.</p>
     <p className="code-ticket mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xl font-bold tracking-wide text-ink">{requestRef}</p>
-    <Link to="/" className="secondary-button mt-6">Kembali ke Beranda</Link>
+    <Link to="/" className="btn-secondary mt-6"><ArrowLeft size={16} />Kembali ke Beranda</Link>
   </section>;
   return <div className="mx-auto max-w-3xl">
     <PublicAnnouncements />
-    <p className="text-sm font-semibold text-brand">Formulir publik</p><h1 className="page-title">Buat Laporan Baru</h1>
+    <p className="text-xs font-bold uppercase tracking-wider text-[#07213E]">Formulir publik</p><h1 className="page-title">Buat Laporan Baru</h1>
     <p className="mt-2 text-sm text-slate-600">Lengkapi detail pelapor dan kebutuhan. Laporan akan ditinjau sebelum nomor tiket dan kode lacak diterbitkan.</p>
     <form onSubmit={submit} className="surface-card mt-6 space-y-5">
-      {followUp && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/20 bg-brand-tint p-4 text-sm text-brand">
+      {followUp && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-brand-tint px-4 py-3 text-sm text-[#07213E]">
         <p>Laporan ini akan ditautkan sebagai lanjutan dari <b className="code-ticket">{followUp.parent_ticket_number}</b>.</p>
-        <button type="button" className="text-xs font-semibold text-brand underline hover:text-brand-hover" onClick={() => {
+        <button type="button" className="btn-secondary !h-8 px-2.5 text-xs" onClick={() => {
           setFollowUp(null);
           navigate('/lapor', { replace: true, state: null });
-        }}>Batalkan tautan</button>
+        }}><X size={14} />Batalkan tautan</button>
       </div>}
       {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
       <div className="grid gap-5 sm:grid-cols-2">
@@ -88,7 +89,7 @@ export default function PublicNewTicket() {
       <div className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
         <label htmlFor="website-field">Abaikan kolom ini</label><input id="website-field" tabIndex="-1" autoComplete="off" value={form.website} onChange={set('website')} />
       </div>
-      <div className="flex justify-end gap-3 border-t border-slate-100 pt-5"><Link to="/" className="secondary-button">Batal</Link><button disabled={busy || categories.length === 0} className="primary-button">{busy ? 'Mengirim...' : 'Kirim Laporan'}</button></div>
+      <div className="flex justify-end gap-3 border-t border-slate-100 pt-5"><Link to="/" className="btn-secondary"><ArrowLeft size={16} />Batal</Link><button disabled={busy || categories.length === 0} className="btn-brand">{busy ? <Loader2 size={16} /> : <Send size={16} />}{busy ? 'Mengirim...' : 'Kirim Laporan'}</button></div>
     </form>
   </div>;
 }
