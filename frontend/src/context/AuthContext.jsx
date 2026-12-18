@@ -6,7 +6,8 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('ticketing_user')) || null;
+      const savedUser = JSON.parse(localStorage.getItem('ticketing_user'));
+      return ['admin', 'agent'].includes(savedUser?.role) ? savedUser : null;
     } catch {
       return null;
     }
@@ -20,21 +21,13 @@ export function AuthProvider({ children }) {
     return data.data.user;
   };
 
-  const register = async (details) => {
-    const { data } = await api.post('/auth/register', details);
-    localStorage.setItem('ticketing_token', data.data.token);
-    localStorage.setItem('ticketing_user', JSON.stringify(data.data.user));
-    setUser(data.data.user);
-    return data.data.user;
-  };
-
   const logout = () => {
     localStorage.removeItem('ticketing_token');
     localStorage.removeItem('ticketing_user');
     setUser(null);
   };
 
-  const value = useMemo(() => ({ user, login, register, logout }), [user]);
+  const value = useMemo(() => ({ user, login, logout }), [user]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

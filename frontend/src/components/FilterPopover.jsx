@@ -26,13 +26,13 @@ export default function FilterPopover({ activeCount, onReset, children }) {
       aria-expanded={open}
       aria-controls="filter-popover-panel"
       onClick={() => setOpen((value) => !value)}
-      className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-100"
+      className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
     >
       <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
         <path d="M3 5h14M5.5 10h9M8 15h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
       </svg>
       <span>Filter</span>
-      {activeCount > 0 && <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-blue-100 px-1.5 py-0.5 text-xs font-bold leading-none text-brand">{activeCount}</span>}
+      {activeCount > 0 && <span className="num-tabular inline-flex min-w-5 items-center justify-center rounded-full bg-brand-tint px-1.5 py-0.5 text-xs font-bold leading-none text-brand">{activeCount}</span>}
       <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`}>
         <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
       </svg>

@@ -49,11 +49,11 @@ export default function NewTicket() {
       <div>
         <p className="field-label">Jenis tiket</p>
         <div className="mt-2 grid gap-3 sm:grid-cols-2" role="group" aria-label="Pilih jenis tiket">
-          <button type="button" aria-pressed={type === 'request'} onClick={() => chooseType('request')} className={`rounded-xl border p-4 text-left transition ${type === 'request' ? 'border-brand bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 hover:bg-slate-50'}`}>
-            <span className="block font-semibold text-ink">Permintaan Layanan</span><span className="mt-1 block text-sm font-normal text-slate-500">Akses, instalasi, atau layanan IT yang dibutuhkan.</span>
+          <button type="button" aria-pressed={type === 'request'} onClick={() => chooseType('request')} className={`rounded-xl border p-4 text-left transition ${type === 'request' ? 'border-brand bg-brand-tint ring-2 ring-brand/15' : 'border-slate-200 hover:bg-slate-50'}`}>
+            <span className="block font-semibold text-ink">Permintaan Layanan</span><span className="mt-1 block text-sm font-normal text-slate-600">Akses, instalasi, atau layanan IT yang dibutuhkan.</span>
           </button>
-          <button type="button" aria-pressed={type === 'issue'} onClick={() => chooseType('issue')} className={`rounded-xl border p-4 text-left transition ${type === 'issue' ? 'border-brand bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 hover:bg-slate-50'}`}>
-            <span className="block font-semibold text-ink">Laporkan Gangguan</span><span className="mt-1 block text-sm font-normal text-slate-500">Kerusakan atau kendala pada perangkat dan layanan IT.</span>
+          <button type="button" aria-pressed={type === 'issue'} onClick={() => chooseType('issue')} className={`rounded-xl border p-4 text-left transition ${type === 'issue' ? 'border-brand bg-brand-tint ring-2 ring-brand/15' : 'border-slate-200 hover:bg-slate-50'}`}>
+            <span className="block font-semibold text-ink">Laporkan Gangguan</span><span className="mt-1 block text-sm font-normal text-slate-600">Kerusakan atau kendala pada perangkat dan layanan IT.</span>
           </button>
         </div>
       </div>

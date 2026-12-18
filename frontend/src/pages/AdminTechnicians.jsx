@@ -52,6 +52,7 @@ export default function AdminTechnicians() {
     } catch (err) { setError(getErrorMessage(err)); }
   };
   const deactivate = async (tech) => {
+    if (!window.confirm(`Nonaktifkan teknisi ${tech.name}?`)) return;
     try {
       await api.delete(`/admin/technicians/${tech.id}`);
       await load();
@@ -59,28 +60,28 @@ export default function AdminTechnicians() {
   };
 
   return <div>
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-slate-500">Master & Portal</p><h1 className="page-title">Teknisi / PIC</h1><p className="mt-1 text-sm text-slate-500">Kelola teknisi, kanal kontak, dan beban tugas aktif.</p></div><button onClick={() => openForm()} className="primary-button">＋ Tambah Teknisi</button></div>
-    {error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-medium text-slate-500">Master & Portal</p><h1 className="page-title">Teknisi / PIC</h1><p className="mt-1 text-sm text-slate-600">Kelola teknisi, kanal kontak, dan beban tugas aktif.</p></div><button onClick={() => openForm()} className="primary-button">＋ Tambah Teknisi</button></div>
+    {error && !showForm && <div role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
     <section className="surface-card overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm">
-      <thead><tr className="border-b border-slate-100 text-xs uppercase text-slate-400"><th className="pb-3">Nama / Spesialisasi</th><th className="pb-3">Akun Agent</th><th className="pb-3">Beban aktif</th><th className="pb-3">Kontak internal</th><th className="pb-3">Status</th><th className="pb-3">Tindakan</th></tr></thead>
-      <tbody>{technicians.map((tech) => <tr key={tech.id} className="border-b border-slate-50 last:border-0">
-        <td className="py-4"><p className="font-semibold text-ink">{tech.name}</p><p className="mt-1 text-xs text-slate-500">{tech.specialization || '—'}</p></td>
-        <td className="py-4 text-slate-600">{tech.user_email || 'Tanpa akun'}</td>
-        <td className="py-4 text-slate-600">{tech.open_count + tech.in_progress_count} aktif <span className="text-xs text-slate-400">({tech.open_count} Open, {tech.in_progress_count} In Progress)</span></td>
-        <td className="py-4 text-slate-600">{tech.phone_wa || tech.contact_info || '—'}{tech.phone_wa && <a className="ml-2 text-brand" href={`https://wa.me/${normalizePhone(tech.phone_wa)}`} target="_blank" rel="noreferrer">WA</a>}</td>
-        <td className="py-4"><span className={`rounded-full px-2.5 py-1 text-xs ${tech.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{tech.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
-        <td className="py-4"><div className="flex gap-2"><button onClick={() => openForm(tech)} className="secondary-button !px-3 !py-1.5 text-xs">Edit</button>{tech.is_active ? <button onClick={() => deactivate(tech)} className="text-xs font-semibold text-red-600">Nonaktifkan</button> : <button onClick={() => toggle(tech)} className="secondary-button !px-3 !py-1.5 text-xs">Aktifkan</button>}</div></td>
+      <thead><tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500"><th className="pb-3 pr-4">Nama / Spesialisasi</th><th className="pb-3 pr-4">Akun Agent</th><th className="pb-3 pr-4">Beban aktif</th><th className="pb-3 pr-4">Kontak internal</th><th className="pb-3 pr-4">Status</th><th className="pb-3">Tindakan</th></tr></thead>
+      <tbody>{technicians.map((tech) => <tr key={tech.id} className="border-b border-slate-100 transition hover:bg-slate-50/70 last:border-0">
+        <td className="py-4 pr-4"><p className="font-semibold text-ink">{tech.name}</p><p className="mt-1 text-xs text-slate-500">{tech.specialization || '—'}</p></td>
+        <td className="py-4 pr-4 text-slate-700">{tech.user_email || 'Tanpa akun'}</td>
+        <td className="num-tabular py-4 pr-4 text-slate-700">{tech.open_count + tech.in_progress_count} aktif <span className="text-xs text-slate-500">({tech.open_count} Open, {tech.in_progress_count} In Progress)</span></td>
+        <td className="num-tabular py-4 pr-4 text-slate-700">{tech.phone_wa || tech.contact_info || '—'}{tech.phone_wa && <a className="ml-2 font-semibold text-brand hover:underline" href={`https://wa.me/${normalizePhone(tech.phone_wa)}`} target="_blank" rel="noreferrer">WA</a>}</td>
+        <td className="py-4 pr-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tech.is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{tech.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
+        <td className="py-4"><div className="flex items-center gap-2"><button onClick={() => openForm(tech)} className="secondary-button !h-9 !px-3 text-xs">Edit</button>{tech.is_active ? <button onClick={() => deactivate(tech)} className="secondary-button !h-9 !border-red-200 !px-3 text-xs !text-red-700 hover:!bg-red-50">Nonaktifkan</button> : <button onClick={() => toggle(tech)} className="secondary-button !h-9 !px-3 text-xs">Aktifkan</button>}</div></td>
       </tr>)}</tbody>
-    </table>{!technicians.length && <p className="py-8 text-center text-sm text-slate-400">Belum ada data teknisi.</p>}</section>
+    </table>{!technicians.length && <p className="py-10 text-center text-sm text-slate-500">Belum ada data teknisi.</p>}</section>
     {showForm && <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-slate-900/50 p-4" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setShowForm(false)}>
       <form onSubmit={submit} className="surface-card my-auto w-full max-w-xl space-y-4" role="dialog" aria-modal="true" aria-label="Form teknisi">
-        <div className="flex items-center justify-between"><h2 className="section-title">{editing ? 'Edit Teknisi' : 'Tambah Teknisi'}</h2><button type="button" onClick={() => setShowForm(false)} className="text-xl text-slate-400">×</button></div>
+        <div className="flex items-center justify-between"><h2 className="section-title">{editing ? 'Edit Teknisi' : 'Tambah Teknisi'}</h2><button type="button" aria-label="Tutup" onClick={() => setShowForm(false)} className="grid h-9 w-9 place-items-center rounded-lg text-xl text-slate-500 hover:bg-slate-100 hover:text-ink">×</button></div>
         <label className="field-label">Nama teknisi<input className="field-input" required maxLength={255} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
         <div className="grid gap-4 sm:grid-cols-2"><label className="field-label">Nomor WhatsApp (internal)<input className="field-input" value={form.phone_wa} onChange={(e) => setForm({ ...form, phone_wa: e.target.value })} /></label><label className="field-label">Kontak internal<input className="field-input" value={form.contact_info} onChange={(e) => setForm({ ...form, contact_info: e.target.value })} /></label></div>
         <label className="field-label">Spesialisasi<input className="field-input" value={form.specialization} onChange={(e) => setForm({ ...form, specialization: e.target.value })} /></label>
         <label className="field-label">Tautkan akun Agent<select className="field-input" value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })}><option value="">Tanpa akun</option>{agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} · {agent.email}</option>)}</select></label>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-2"><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Batal</button><button disabled={busy} className="primary-button">{busy ? 'Menyimpan...' : 'Simpan'}</button></div>
+        {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+        <div className="flex justify-end gap-2 pt-2"><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Batal</button><button disabled={busy} className="primary-button">{busy ? 'Menyimpan...' : 'Simpan'}</button></div>
       </form>
     </div>}
   </div>;

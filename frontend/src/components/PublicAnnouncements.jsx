@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { publicApi } from '../api';
 
 const styles = {
-  info: 'border-blue-200 bg-blue-50 text-blue-900',
+  info: 'border-brand/20 bg-brand-tint text-brand',
   warning: 'border-amber-200 bg-amber-50 text-amber-900',
   critical: 'border-red-200 bg-red-50 text-red-900'
 };

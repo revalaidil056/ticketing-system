@@ -11,6 +11,7 @@ import AdminAnnouncements from './pages/AdminAnnouncements';
 import AdminAuditLogs from './pages/AdminAuditLogs';
 import ChangePassword from './pages/ChangePassword';
 import Categories from './pages/Categories';
+import Conversations from './pages/Conversations';
 import Dashboard from './pages/Dashboard';
 import Faq from './pages/Faq';
 import Landing from './pages/Landing';
@@ -33,10 +34,11 @@ export default function App() {
       <Route path="/cek-status" element={<TrackTicket />} />
       <Route path="/faq" element={<Faq />} />
     </Route>
-    <Route element={<ProtectedRoute disallowedRoles={['user']} />}>
+    <Route element={<ProtectedRoute />}>
       <Route element={<Shell />}>
         <Route path="/internal" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/percakapan" element={<Conversations />} />
         <Route path="/tickets" element={<Tickets />} />
         <Route element={<ProtectedRoute disallowedRoles={['admin']} />}>
           <Route path="/tickets/new" element={<NewTicket />} />
