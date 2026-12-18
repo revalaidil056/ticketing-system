@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api, { getErrorMessage } from '../api';
 import FilterPopover from '../components/FilterPopover';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, Download, ExternalLink, Eye, GitMerge, Loader2, RefreshCw, Search, X, XCircle } from '../components/Icons';
 
 const tabs = [
   ['pending', 'Menunggu Validasi'],
@@ -118,7 +119,7 @@ export default function AdminValidations() {
       ? `${window.location.origin}/cek-status?ticket=${encodeURIComponent(ticket.ticket_number)}&code=${encodeURIComponent(ticket.tracking_code)}`
       : ''
   );
-  const messageFor = (ticket) => `XYZ Helpdesk\nNomor Tiket: ${ticket.ticket_number}\nKode Lacak: ${ticket.tracking_code}\nLink Real-Time: ${trackingUrl(ticket)}`;
+  const messageFor = (ticket) => `Helpdesk Pusdatin Kemenimipas\nNomor Tiket: ${ticket.ticket_number}\nKode Lacak: ${ticket.tracking_code}\nLink Real-Time: ${trackingUrl(ticket)}`;
   const waLink = (contact, message) => {
     let digits = String(contact || '').replace(/\D/g, '');
     if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
@@ -270,7 +271,7 @@ export default function AdminValidations() {
       <div><p className="text-sm font-medium text-slate-500">Administrasi</p><h1 className="page-title">Validasi Tiket</h1><p className="mt-1 text-sm text-slate-600">Tinjau laporan publik sebelum tiket masuk ke antrean tim IT.</p></div>
       <span className="num-tabular rounded-full bg-amber-50 px-3.5 py-1.5 text-sm font-semibold text-amber-800">{pendingCount} menunggu</span>
     </div>
-    {error && <div role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</div>}
+    {error && !rejecting && !merging && !confirmAll && <div role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</div>}
 
     <section id="email-outbox-panel" className="surface-card mb-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -282,8 +283,8 @@ export default function AdminValidations() {
           <span className="rounded-full bg-red-50 px-3 py-1.5 font-semibold text-red-800">Gagal {outbox.failed || 0}</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={loadOutbox} className="secondary-button !h-9">Refresh</button>
-          {outbox.failed > 0 && <button type="button" disabled={busy} onClick={retryFailed} className="secondary-button !h-9">Kirim Ulang yang Gagal</button>}
+          <button type="button" onClick={loadOutbox} className="secondary-button !h-9"><RefreshCw size={14} />Refresh</button>
+          {outbox.failed > 0 && <button type="button" disabled={busy} onClick={retryFailed} className="secondary-button !h-9"><RefreshCw size={14} />Kirim Ulang yang Gagal</button>}
         </div>
       </div>
       {(outboxError || outbox.latestFailed?.length > 0) && <div className="mt-3 border-t border-slate-100 pt-3">
@@ -293,11 +294,14 @@ export default function AdminValidations() {
     </section>
 
     <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Status validasi">
-      {tabs.map(([value, label]) => <button key={value} role="tab" aria-selected={status === value} onClick={() => { setStatus(value); setPage(1); setSelectedIds([]); }} className={`num-tabular inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold transition ${status === value ? 'bg-brand text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{label}{value === 'pending' ? ` (${pendingCount})` : ''}</button>)}
+      {tabs.map(([value, label]) => <button key={value} role="tab" aria-selected={status === value} onClick={() => { setStatus(value); setPage(1); setSelectedIds([]); }} className={`num-tabular inline-flex h-10 items-center rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B] ${status === value ? 'bg-[#07213E] text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}{value === 'pending' ? ` (${pendingCount})` : ''}</button>)}
     </div>
 
     <div className="mb-4 flex flex-wrap items-center gap-3 overflow-visible">
-      <input aria-label="Cari pengajuan" placeholder="Cari nomor, subjek, pelapor..." className="field-input !mt-0 min-w-[220px] flex-1 sm:max-w-sm" value={search} onChange={updateFilter(setSearch)} />
+      <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
+        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input aria-label="Cari pengajuan" placeholder="Cari nomor, subjek, pelapor..." className="field-input !mt-0 pl-9" value={search} onChange={updateFilter(setSearch)} />
+      </div>
       <FilterPopover activeCount={activeFilterCount} onReset={resetFilters}>
         <label className="filter-field-label">Kategori
           <select className="field-input !mt-0" value={categoryId} onChange={updateFilter(setCategoryId)}>
@@ -330,22 +334,22 @@ export default function AdminValidations() {
 
     {status === 'pending' && total > 0 && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/15 bg-brand-tint p-3.5">
       <p className="num-tabular text-sm font-medium text-brand">Setujui seluruh {total} pengajuan yang cocok dengan filter aktif.</p>
-      <button type="button" disabled={busy} onClick={() => setConfirmAll(true)} className="primary-button">Approve Semua Sesuai Filter ({total})</button>
+      <button type="button" disabled={busy} onClick={() => setConfirmAll(true)} className="primary-button"><CheckCircle2 size={16} />Approve Semua Sesuai Filter ({total})</button>
     </div>}
 
     {status === 'pending' && selectedIds.length > 0 && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
       <span className="num-tabular mr-auto text-sm font-semibold text-ink">{selectedIds.length} dipilih</span>
-      <button type="button" disabled={busy} onClick={approveSelected} className="primary-button">Terima Terpilih ({selectedIds.length})</button>
-      <button type="button" disabled={busy} onClick={() => setRejecting(true)} className="secondary-button !border-red-200 !text-red-700 hover:!bg-red-50">Tolak Terpilih ({selectedIds.length})</button>
-      <button type="button" disabled={busy} onClick={() => { setMerging(true); loadParents(); }} className="secondary-button">Gabung ke Tiket Induk ({selectedIds.length})</button>
+      <button type="button" disabled={busy} onClick={approveSelected} className="btn-brand"><Check size={16} />Terima Terpilih ({selectedIds.length})</button>
+      <button type="button" disabled={busy} onClick={() => { setError(''); setRejecting(true); }} className="btn-danger"><XCircle size={16} />Tolak Terpilih ({selectedIds.length})</button>
+      <button type="button" disabled={busy} onClick={() => { setError(''); setMerging(true); loadParents(); }} className="btn-secondary"><GitMerge size={16} />Gabung ke Tiket Induk ({selectedIds.length})</button>
     </div>}
 
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
       <p className="num-tabular">{total === 0 ? '0 dari 0' : `${(page - 1) * limit + 1}–${Math.min(page * limit, total)} dari ${total}`}</p>
       <div className="flex gap-2">
-        <button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="secondary-button !h-9 disabled:opacity-40">Sebelumnya</button>
+        <button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="secondary-button !h-9 disabled:opacity-40"><ArrowLeft size={14} />Sebelumnya</button>
         <span className="num-tabular self-center text-xs">Halaman {page} / {pageCount}</span>
-        <button type="button" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="secondary-button !h-9 disabled:opacity-40">Berikutnya</button>
+        <button type="button" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="secondary-button !h-9 disabled:opacity-40">Berikutnya<ArrowRight size={14} /></button>
       </div>
     </div>
 
@@ -368,24 +372,25 @@ export default function AdminValidations() {
         </div>
         <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{ticket.ticket_type === 'request' ? 'Detail permintaan' : 'Deskripsi gangguan'}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{ticket.detail_permintaan || ticket.deskripsi_gangguan || ticket.description}</p></div>
         {ticket.nama_aset && <div className="mt-4"><Info label="Nama aset" value={ticket.nama_aset} /></div>}
-        {ticket.attachments?.length > 0 && <div className="mt-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Lampiran</p><ul className="mt-2 flex flex-wrap gap-2">{ticket.attachments.map((file) => <li key={file.id}><button onClick={() => downloadAttachment(ticket, file, setError)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-brand hover:bg-brand-tint">⇩ {file.original_name} <span className="num-tabular text-slate-500">({Math.ceil(file.size_bytes / 1024)} KB)</span></button></li>)}</ul></div>}
+        {ticket.attachments?.length > 0 && <div className="mt-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Lampiran</p><ul className="mt-2 flex flex-wrap gap-2">{ticket.attachments.map((file) => <li key={file.id}><button onClick={() => downloadAttachment(ticket, file, setError)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-brand hover:bg-brand-tint"><Download size={14} />{file.original_name} <span className="num-tabular text-slate-500">({Math.ceil(file.size_bytes / 1024)} KB)</span></button></li>)}</ul></div>}
         {ticket.rejection_reason && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"><b>Catatan:</b> {ticket.rejection_reason}</p>}
         {ticket.validation_status === 'approved' && ticket.tracking_code && <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
           <p className="text-sm font-bold text-emerald-900">Tiket telah diterbitkan</p><div className="mt-2 grid gap-2 text-sm sm:grid-cols-2"><Info label="Nomor tiket" value={ticket.ticket_number} mono /><Info label="Kode lacak" value={ticket.tracking_code} mono /></div>
           <p className="mt-3 break-all text-xs text-slate-600">{trackingUrl(ticket)}</p>
-          <div className="mt-3 flex flex-wrap gap-2"><button onClick={() => copy(messageFor(ticket))} className="secondary-button">Salin Pesan Siap Kirim</button>{waLink(ticket.reporter_contact, messageFor(ticket)) && <a className="primary-button" target="_blank" rel="noreferrer" href={waLink(ticket.reporter_contact, messageFor(ticket))}>Kirim via WhatsApp</a>}<a className="secondary-button" href={trackingUrl(ticket)} target="_blank" rel="noreferrer">Buka Link Real-Time</a></div>
+          <div className="mt-3 flex flex-wrap gap-2"><button onClick={() => copy(messageFor(ticket))} className="secondary-button"><Copy size={15} />Salin Pesan Siap Kirim</button>{waLink(ticket.reporter_contact, messageFor(ticket)) && <a className="primary-button" target="_blank" rel="noreferrer" href={waLink(ticket.reporter_contact, messageFor(ticket))}><ExternalLink size={15} />Kirim via WhatsApp</a>}<a className="secondary-button" href={trackingUrl(ticket)} target="_blank" rel="noreferrer"><ExternalLink size={15} />Buka Link Real-Time</a></div>
         </div>}
         {ticket.validation_status === 'pending' && <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-4">
-          <button onClick={() => { setSelectedIds([ticket.id]); setRejecting(true); }} disabled={busy} className="secondary-button !border-red-200 !text-red-700 hover:!bg-red-50">Tolak</button>
-          <button onClick={() => approve(ticket)} disabled={busy} className="primary-button">{busy ? 'Memproses...' : 'Validasi & Terbitkan Kode'}</button>
+          <button onClick={() => { setError(''); setSelectedIds([ticket.id]); setRejecting(true); }} disabled={busy} className="btn-danger"><XCircle size={16} />Tolak</button>
+          <button onClick={() => approve(ticket)} disabled={busy} className="btn-brand">{busy ? <Loader2 size={16} /> : <CheckCircle2 size={16} />}{busy ? 'Memproses...' : 'Validasi & Terbitkan Kode'}</button>
         </div>}
       </article>)}
       {!items.length && <div className="surface-card py-12 text-center"><p className="font-semibold text-ink">Tidak ada pengajuan pada tab ini</p><p className="mt-1 text-sm text-slate-500">Pengajuan baru akan muncul di daftar validasi.</p></div>}
     </div>
 
-    {rejecting && <Modal title="Tolak pengajuan terpilih" onClose={() => setRejecting(false)}>
+    {rejecting && <Modal title="Tolak pengajuan terpilih" onClose={() => { setError(''); setRejecting(false); }}>
       <form onSubmit={rejectSelected} className="space-y-4">
         <p className="text-sm text-slate-600">{selectedIds.length} pengajuan akan ditolak.</p>
+        {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
         <label className="filter-field-label">Template alasan
           <select className="field-input !mt-1" value={rejectionTemplate} onChange={(event) => {
             setRejectionTemplate(event.target.value);
@@ -395,24 +400,29 @@ export default function AdminValidations() {
           </select>
         </label>
         <label className="filter-field-label">Alasan<textarea required maxLength={2000} className="field-input !mt-1 min-h-28 w-full resize-y" value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-        <div className="flex justify-end gap-2"><button type="button" className="secondary-button" onClick={() => setRejecting(false)}>Batal</button><button disabled={busy} className="primary-button !bg-red-600 hover:!bg-red-700">{busy ? 'Memproses...' : 'Konfirmasi Tolak'}</button></div>
+        <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={() => { setError(''); setRejecting(false); }}><X size={16} />Batal</button><button disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-red-700 disabled:opacity-60">{busy ? <Loader2 size={16} /> : <XCircle size={16} />}{busy ? 'Memproses...' : 'Konfirmasi Tolak'}</button></div>
       </form>
     </Modal>}
-    {merging && <Modal title="Gabung ke tiket induk" onClose={() => setMerging(false)}>
+    {merging && <Modal title="Gabung ke tiket induk" onClose={() => { setError(''); setMerging(false); }}>
       <form onSubmit={mergeSelected} className="space-y-4">
         <p className="text-sm text-slate-600">{selectedIds.length} pengajuan akan digabungkan. Email hanya menyebut nomor tiket induk, tanpa kode lacak.</p>
-        <div className="flex gap-2"><input className="field-input !mt-0 min-w-0 flex-1" placeholder="Cari nomor atau subjek tiket induk" value={parentSearch} onChange={(event) => setParentSearch(event.target.value)} /><button type="button" className="secondary-button" disabled={busy} onClick={loadParents}>Cari</button></div>
+        {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+        <div className="flex gap-2"><input className="field-input !mt-0 min-w-0 flex-1" placeholder="Cari nomor atau subjek tiket induk" value={parentSearch} onChange={(event) => setParentSearch(event.target.value)} /><button type="button" className="btn-secondary" disabled={busy} onClick={loadParents}><Search size={15} />Cari</button></div>
         <label className="filter-field-label">Tiket induk (approved)
           <select required className="field-input !mt-1" value={parentId} onChange={(event) => setParentId(event.target.value)}>
             <option value="">Pilih tiket induk</option>{parentTickets.map((ticket) => <option key={ticket.id} value={ticket.id}>{ticket.ticket_number} · {ticket.subject}</option>)}
           </select>
         </label>
         <label className="filter-field-label">Catatan opsional<textarea maxLength={1000} className="field-input !mt-1 min-h-20 w-full resize-y" value={mergeNote} onChange={(event) => setMergeNote(event.target.value)} /></label>
-        <div className="flex justify-end gap-2"><button type="button" className="secondary-button" onClick={() => setMerging(false)}>Batal</button><button disabled={busy || !parentId} className="primary-button">{busy ? 'Memproses...' : 'Konfirmasi Gabung'}</button></div>
+        <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={() => { setError(''); setMerging(false); }}><X size={16} />Batal</button><button disabled={busy || !parentId} className="btn-brand">{busy ? <Loader2 size={16} /> : <GitMerge size={16} />}{busy ? 'Memproses...' : 'Konfirmasi Gabung'}</button></div>
       </form>
     </Modal>}
-    {confirmAll && <Modal title="Konfirmasi persetujuan massal" onClose={() => setConfirmAll(false)}>
-      <div className="space-y-4"><p className="text-sm leading-6 text-slate-600">Anda akan menyetujui <b>{total}</b> pengajuan yang cocok dengan filter saat ini. Maksimal 500 pengajuan diproses per tindakan; perubahan lain yang terjadi bersamaan akan dilewati.</p><div className="flex justify-end gap-2"><button type="button" className="secondary-button" onClick={() => setConfirmAll(false)}>Batal</button><button type="button" disabled={busy} onClick={approveByFilter} className="primary-button">{busy ? 'Memproses...' : `Setujui ${Math.min(total, 500)} Pengajuan`}</button></div></div>
+    {confirmAll && <Modal title="Konfirmasi persetujuan massal" onClose={() => { setError(''); setConfirmAll(false); }}>
+      <div className="space-y-4">
+        <p className="text-sm leading-6 text-slate-600">Anda akan menyetujui <b>{total}</b> pengajuan yang cocok dengan filter saat ini. Maksimal 500 pengajuan diproses per tindakan; perubahan lain yang terjadi bersamaan akan dilewati.</p>
+        {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+        <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={() => { setError(''); setConfirmAll(false); }}><X size={16} />Batal</button><button type="button" disabled={busy} onClick={approveByFilter} className="btn-brand">{busy ? <Loader2 size={16} /> : <CheckCircle2 size={16} />}{busy ? 'Memproses...' : `Setujui ${Math.min(total, 500)} Pengajuan`}</button></div>
+      </div>
     </Modal>}
     {result && <Modal title="Hasil tindakan massal" onClose={() => setResult(null)} wide>
       <div className="space-y-4">
@@ -433,9 +443,9 @@ export default function AdminValidations() {
         <p className="num-tabular rounded-xl bg-brand-tint px-4 py-3 text-sm font-medium text-brand">{result.outboxQueuedCount} email masuk antrean kirim bertahap.</p>
         {result.parentTicketNumber && <p className="text-sm text-slate-600">Tiket induk: <b className="code-ticket">{result.parentTicketNumber}</b></p>}
         {result.action === 'approve' && result.items.length > 20
-          ? <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">{result.items.length} hasil, tanpa tombol WhatsApp per baris</span><button type="button" onClick={exportCsv} className="primary-button">Export CSV</button><button type="button" onClick={() => { setResult(null); document.getElementById('email-outbox-panel')?.scrollIntoView({ behavior: 'smooth' }); }} className="secondary-button">Status email</button></div>
-          : result.action === 'approve' && result.items.length > 0 && <div className="max-h-72 space-y-3 overflow-y-auto">{result.items.map((item) => <div key={item.id} className="rounded-xl border border-slate-200 p-3"><p className="code-ticket text-sm font-bold text-ink">{item.request_ref} · {item.ticket_number}</p><p className="mt-1 text-xs text-slate-600">{item.reporter_name} · {item.email_status === 'queued' ? 'Email antrean' : 'Tanpa email'}</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className="secondary-button !h-9" onClick={() => copy(messageFor(item))}>Salin</button>{waLink(item.reporter_contact, messageFor(item)) && <a className="primary-button !h-9" target="_blank" rel="noreferrer" href={waLink(item.reporter_contact, messageFor(item))}>Kirim WA</a>}</div></div>)}</div>}
-        {result.action === 'approve' && result.items.length > 1 && result.items.length <= 20 && <button type="button" className="secondary-button" onClick={() => copy(result.items.map(messageFor).join('\n\n'))}>Salin Semua</button>}
+          ? <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">{result.items.length} hasil, tanpa tombol WhatsApp per baris</span><button type="button" onClick={exportCsv} className="btn-brand"><Download size={15} />Export CSV</button><button type="button" onClick={() => { setResult(null); document.getElementById('email-outbox-panel')?.scrollIntoView({ behavior: 'smooth' }); }} className="btn-secondary"><Eye size={15} />Status email</button></div>
+          : result.action === 'approve' && result.items.length > 0 && <div className="max-h-72 space-y-3 overflow-y-auto">{result.items.map((item) => <div key={item.id} className="rounded-xl border border-slate-200 p-3"><p className="code-ticket text-sm font-bold text-ink">{item.request_ref} · {item.ticket_number}</p><p className="mt-1 text-xs text-slate-600">{item.reporter_name} · {item.email_status === 'queued' ? 'Email antrean' : 'Tanpa email'}</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className="secondary-button !h-9" onClick={() => copy(messageFor(item))}><Copy size={14} />Salin</button>{waLink(item.reporter_contact, messageFor(item)) && <a className="primary-button !h-9" target="_blank" rel="noreferrer" href={waLink(item.reporter_contact, messageFor(item))}><ExternalLink size={14} />Kirim WA</a>}</div></div>)}</div>}
+        {result.action === 'approve' && result.items.length > 1 && result.items.length <= 20 && <button type="button" className="secondary-button" onClick={() => copy(result.items.map(messageFor).join('\n\n'))}><Copy size={15} />Salin Semua</button>}
       </div>
     </Modal>}
   </div>;
@@ -468,7 +478,7 @@ function ResultCount({ label, value }) {
 function Modal({ title, children, onClose, wide = false }) {
   return <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-slate-900/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section role="dialog" aria-modal="true" aria-label={title} className={`my-auto w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} rounded-2xl bg-white p-6 shadow-xl`}>
-      <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-lg font-bold text-ink">{title}</h2><button type="button" aria-label="Tutup" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg text-xl text-slate-500 hover:bg-slate-100 hover:text-ink">×</button></div>{children}
+      <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-lg font-bold text-ink">{title}</h2><button type="button" aria-label="Tutup" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-ink"><X size={16} /></button></div>{children}
     </section>
   </div>;
 }

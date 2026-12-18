@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api, { getErrorMessage } from '../api';
 import FilterPopover from '../components/FilterPopover';
+import { Check, Copy, ExternalLink, Loader2, Save, Search } from '../components/Icons';
 
 const normalizePhone = (value) => {
   let digits = String(value || '').replace(/\D/g, '');
@@ -67,7 +68,7 @@ export default function AdminAssignments() {
   };
   const copyInfo = async (ticket) => {
     const tech = technicians.find((item) => String(item.id) === String(rowTechnicians[ticket.id] || ticket.assigned_technician_id));
-    const text = `XYZ Helpdesk\nTiket: ${ticket.ticket_number}\nSubjek: ${ticket.subject}\nPrioritas: ${ticket.priority}\nStatus: ${ticket.status}\nPIC: ${tech?.name || ticket.assigned_name || 'Belum ditugaskan'}`;
+    const text = `Helpdesk Pusdatin Kemenimipas\nTiket: ${ticket.ticket_number}\nSubjek: ${ticket.subject}\nPrioritas: ${ticket.priority}\nStatus: ${ticket.status}\nPIC: ${tech?.name || ticket.assigned_name || 'Belum ditugaskan'}`;
     try { await navigator.clipboard.writeText(text); setNotice('Info tugas disalin.'); }
     catch { setError('Gagal menyalin info tugas. Periksa izin clipboard browser.'); }
   };
@@ -85,10 +86,13 @@ export default function AdminAssignments() {
     </section>
     <section className="surface-card">
       <div className="mb-4 flex flex-wrap items-center gap-2" role="tablist" aria-label="Status penugasan">
-        {[['unassigned', `Belum Ditugaskan (${unassignedCount})`], ['assigned', 'Sudah Ditugaskan'], ['all', 'Semua Aktif']].map(([value, label]) => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`num-tabular inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold transition ${tab === value ? 'bg-brand text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{label}</button>)}
+        {[['unassigned', `Belum Ditugaskan (${unassignedCount})`], ['assigned', 'Sudah Ditugaskan'], ['all', 'Semua Aktif']].map(([value, label]) => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`num-tabular inline-flex h-10 items-center rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B] ${tab === value ? 'bg-[#07213E] text-white' : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'}`}>{label}</button>)}
       </div>
       <div className="mb-4 flex items-center gap-3">
-        <input aria-label="Cari tiket" className="field-input !mt-0 max-w-sm flex-1" placeholder="Cari nomor atau subjek..." value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
+        <div className="relative max-w-sm flex-1">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input aria-label="Cari tiket" className="field-input !mt-0 pl-9" placeholder="Cari nomor atau subjek..." value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
+        </div>
         <FilterPopover activeCount={activeCount} onReset={resetFilters}>
           <label className="filter-field-label">Status<select className="field-input !mt-0" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}><option value="">Semua status aktif</option><option>Open</option><option>In Progress</option></select></label>
           <label className="filter-field-label">Prioritas<select className="field-input !mt-0" value={filters.priority} onChange={(e) => setFilters({ ...filters, priority: e.target.value })}><option value="">Semua prioritas</option>{['Low', 'Medium', 'High', 'Critical'].map((value) => <option key={value}>{value}</option>)}</select></label>
@@ -98,21 +102,21 @@ export default function AdminAssignments() {
       {selectedIds.length > 0 && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-brand/15 bg-brand-tint p-3">
         <span className="num-tabular text-sm font-semibold text-brand">{selectedIds.length} tiket dipilih</span>
         <select aria-label="Teknisi untuk bulk assign" className="field-input !mt-0 max-w-xs" value={bulkTechnician} onChange={(e) => setBulkTechnician(e.target.value)}><option value="">Pilih teknisi</option>{technicians.map((tech) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}</select>
-        <button disabled={busy || !bulkTechnician} onClick={bulkAssign} className="primary-button">Bulk Assign</button>
+        <button disabled={busy || !bulkTechnician} onClick={bulkAssign} className="primary-button">{busy ? <Loader2 size={16} /> : <Check size={16} />}Bulk Assign</button>
       </div>}
       <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm">
-        <thead><tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500"><th className="pb-3 pr-3"><input type="checkbox" aria-label="Pilih semua tiket terlihat" checked={tickets.length > 0 && selectedIds.length === tickets.length} onChange={(e) => selectVisible(e.target.checked)} /></th><th className="pb-3 pr-4">Tiket</th><th className="pb-3 pr-4">Pemohon</th><th className="pb-3 pr-4">Status / Prioritas</th><th className="pb-3 pr-4">PIC</th><th className="pb-3 pr-4">Catatan dispatch</th><th className="pb-3">Aksi</th></tr></thead>
-        <tbody>{visibleTickets.map((ticket) => {
+        <thead><tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500"><th className="py-2.5 pl-3 pr-3"><input type="checkbox" aria-label="Pilih semua tiket terlihat" checked={tickets.length > 0 && selectedIds.length === tickets.length} onChange={(e) => selectVisible(e.target.checked)} /></th><th className="py-2.5 pr-4">Tiket</th><th className="py-2.5 pr-4">Pemohon</th><th className="py-2.5 pr-4">Status / Prioritas</th><th className="py-2.5 pr-4">PIC</th><th className="py-2.5 pr-4">Catatan dispatch</th><th className="py-2.5 pr-3">Aksi</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">{visibleTickets.map((ticket) => {
           const technician = technicians.find((item) => String(item.id) === String(rowTechnicians[ticket.id] || ticket.assigned_technician_id));
           const wa = technician?.phone_wa ? `https://wa.me/${normalizePhone(technician.phone_wa)}?text=${encodeURIComponent(`Tiket ${ticket.ticket_number}: ${ticket.subject}`)}` : '';
-          return <tr key={ticket.id} className="border-b border-slate-100 align-top transition hover:bg-slate-50/70 last:border-0">
-            <td className="py-4 pr-3"><input type="checkbox" aria-label={`Pilih ${ticket.ticket_number}`} checked={selectedIds.includes(ticket.id)} onChange={() => toggleSelected(ticket.id)} /></td>
+          return <tr key={ticket.id} className="align-top transition hover:bg-slate-50/70">
+            <td className="py-4 pl-3 pr-3"><input type="checkbox" aria-label={`Pilih ${ticket.ticket_number}`} checked={selectedIds.includes(ticket.id)} onChange={() => toggleSelected(ticket.id)} /></td>
             <td className="py-4 pr-4"><p className="code-ticket text-brand">{ticket.ticket_number}</p><p className="mt-1 max-w-56 text-xs text-slate-600">{ticket.subject}</p></td>
             <td className="py-4 pr-4 text-slate-700">{ticket.creator_name || ticket.reporter_name || '—'}</td>
             <td className="py-4 pr-4"><p className="font-medium text-ink">{ticket.status}</p><p className="mt-1 text-xs text-slate-500">{ticket.priority}{ticket.overdue && <span className="ml-1 font-semibold text-red-700">· SLA lewat</span>}</p></td>
             <td className="py-4 pr-4"><select aria-label={`PIC ${ticket.ticket_number}`} className="field-input !mt-0 min-w-44" value={rowTechnicians[ticket.id] ?? ticket.assigned_technician_id ?? ''} onChange={(e) => setRowTechnicians({ ...rowTechnicians, [ticket.id]: e.target.value })}><option value="">Belum ditugaskan</option>{technicians.map((tech) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}</select></td>
             <td className="py-4 pr-4"><input className="field-input !mt-0" placeholder="Opsional" value={notes[ticket.id] || ''} onChange={(e) => setNotes({ ...notes, [ticket.id]: e.target.value })} /></td>
-            <td className="py-4"><div className="flex flex-wrap gap-2"><button disabled={busy} onClick={() => assignOne(ticket)} className="primary-button !px-3 text-xs">Simpan PIC</button><button onClick={() => copyInfo(ticket)} className="secondary-button !px-3 text-xs">Salin Info Tugas</button>{wa && <a href={wa} target="_blank" rel="noreferrer" className="secondary-button !px-3 text-xs">Kirim via WA</a>}</div></td>
+            <td className="py-4"><div className="flex flex-wrap gap-2"><button disabled={busy} onClick={() => assignOne(ticket)} className="primary-button !px-3 text-xs"><Save size={14} />Simpan PIC</button><button onClick={() => copyInfo(ticket)} className="secondary-button !px-3 text-xs"><Copy size={14} />Salin Info Tugas</button>{wa && <a href={wa} target="_blank" rel="noreferrer" className="secondary-button !px-3 text-xs"><ExternalLink size={14} />Kirim via WA</a>}</div></td>
           </tr>;
         })}</tbody>
       </table></div>

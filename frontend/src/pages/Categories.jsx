@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getErrorMessage } from '../api';
+import { Ban, Check, Plus } from '../components/Icons';
 
 export default function Categories() {
   const [categories, setCategories] = useState([]);
@@ -30,10 +31,10 @@ export default function Categories() {
     <form onSubmit={create} className="surface-card mb-5 grid gap-4 sm:grid-cols-2">
       <label className="field-label">Nama kategori<input className="field-input" maxLength={100} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
       <label className="field-label">Deskripsi<input className="field-input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-      <div className="sm:col-span-2"><button className="primary-button">＋ Tambah kategori</button></div>
+      <div className="sm:col-span-2"><button className="primary-button"><Plus size={16} />Tambah kategori</button></div>
     </form>
     <section className="surface-card divide-y divide-slate-100">
-      {categories.map((category) => <div key={category.id} className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"><div><p className="font-semibold text-ink">{category.name}</p><p className="mt-1 text-sm text-slate-600">{category.description || 'Tanpa deskripsi'}</p></div><button className="secondary-button" onClick={() => toggle(category)}>{category.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button></div>)}
+      {categories.map((category) => <div key={category.id} className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"><div><p className="font-semibold text-ink">{category.name}</p><p className="mt-1 text-sm text-slate-600">{category.description || 'Tanpa deskripsi'}</p></div><button className="secondary-button" onClick={() => toggle(category)}>{category.is_active ? <Ban size={15} /> : <Check size={15} />}{category.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button></div>)}
       {!categories.length && <p className="py-6 text-center text-sm text-slate-500">Belum ada kategori.</p>}
     </section>
   </div>;
