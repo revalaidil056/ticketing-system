@@ -60,7 +60,6 @@ export default function Faq() {
   }, [search, category, ready, allFaqs]);
 
   return <div className="mx-auto max-w-4xl">
-    <p className="text-sm font-semibold text-brand">Pusat Bantuan</p>
     <h1 className="page-title">Panduan & FAQ</h1>
     <p className="mt-2 text-sm text-slate-600">Temukan langkah awal untuk kendala dan permintaan layanan IT.</p>
 
@@ -68,7 +67,7 @@ export default function Faq() {
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
         <label className="sr-only" htmlFor="faq-search">Cari panduan</label>
         <div className="relative flex-1">
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
           <input id="faq-search" className="field-input !mt-0 pl-9" type="search" placeholder="Cari pertanyaan atau solusi..." value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
         <label className="sr-only" htmlFor="faq-category">Filter kategori</label>
@@ -93,7 +92,7 @@ export default function Faq() {
       </div>
     </section>
 
-    <section className="mt-6 flex flex-col gap-4 rounded-2xl border border-brand/15 bg-brand-tint p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+    <section className="mt-6 flex flex-col gap-4 rounded-xl border border-brand/15 bg-brand-tint p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
       <div><h2 className="font-bold text-ink">Belum menemukan solusi?</h2><p className="mt-1 text-sm text-slate-600">Buat laporan baru agar tim IT dapat membantu Anda.</p></div>
       <Link to="/lapor" className="primary-button shrink-0"><Plus size={16} />Buat Laporan Baru</Link>
     </section>

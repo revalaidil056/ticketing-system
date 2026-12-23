@@ -5,6 +5,18 @@ import PublicAnnouncements from '../components/PublicAnnouncements';
 import { ArrowLeft, CheckCircle2, Loader2, Send, X } from '../components/Icons';
 
 const attachmentTypes = '.png,.jpg,.jpeg,.webp,.pdf';
+const inputTone = 'placeholder:text-slate-500 text-slate-900';
+
+function RequiredMark() {
+  return <>
+    <span className="ml-0.5 font-semibold text-red-600" aria-hidden="true">*</span>
+    <span className="sr-only"> wajib diisi</span>
+  </>;
+}
+
+function OptionalTag() {
+  return <span className="ml-1 font-normal text-slate-500">(opsional)</span>;
+}
 
 export default function PublicNewTicket() {
   const location = useLocation();
@@ -61,9 +73,10 @@ export default function PublicNewTicket() {
   </section>;
   return <div className="mx-auto max-w-3xl">
     <PublicAnnouncements />
-    <p className="text-xs font-bold uppercase tracking-wider text-[#07213E]">Formulir publik</p><h1 className="page-title">Buat Laporan Baru</h1>
+    <h1 className="page-title">Buat Laporan Baru</h1>
     <p className="mt-2 text-sm text-slate-600">Lengkapi detail pelapor dan kebutuhan. Laporan akan ditinjau sebelum nomor tiket dan kode lacak diterbitkan.</p>
     <form onSubmit={submit} className="surface-card mt-6 space-y-5">
+      <p className="text-xs text-slate-600">Kolom bertanda <span className="font-semibold text-red-600">*</span> wajib diisi.</p>
       {followUp && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-brand-tint px-4 py-3 text-sm text-[#07213E]">
         <p>Laporan ini akan ditautkan sebagai lanjutan dari <b className="code-ticket">{followUp.parent_ticket_number}</b>.</p>
         <button type="button" className="btn-secondary !h-8 px-2.5 text-xs" onClick={() => {
@@ -73,19 +86,50 @@ export default function PublicNewTicket() {
       </div>}
       {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="field-label">Nama pelapor<input className="field-input" required maxLength={255} autoComplete="name" value={form.reporter_name} onChange={set('reporter_name')} /></label>
-        <label className="field-label">Email<input className="field-input" required type="email" maxLength={255} autoComplete="email" value={form.reporter_email} onChange={set('reporter_email')} /></label>
-        <label className="field-label">Departemen<input className="field-input" required maxLength={100} value={form.reporter_department} onChange={set('reporter_department')} /></label>
-        <label className="field-label">Kontak WA / ekstensi (opsional)<input className="field-input" maxLength={100} value={form.reporter_contact} onChange={set('reporter_contact')} /></label>
+        <label className="field-label">
+          Nama pelapor<RequiredMark />
+          <input className={`field-input ${inputTone}`} required aria-required="true" maxLength={255} autoComplete="name" placeholder="" value={form.reporter_name} onChange={set('reporter_name')} />
+        </label>
+        <label className="field-label">
+          Email<RequiredMark />
+          <input className={`field-input ${inputTone}`} required aria-required="true" type="email" maxLength={255} autoComplete="email" placeholder="" value={form.reporter_email} onChange={set('reporter_email')} />
+        </label>
+        <label className="field-label">
+          Departemen<RequiredMark />
+          <input className={`field-input ${inputTone}`} required aria-required="true" maxLength={100} placeholder="" value={form.reporter_department} onChange={set('reporter_department')} />
+        </label>
+        <label className="field-label">
+          Kontak WA / ekstensi<OptionalTag />
+          <input className={`field-input ${inputTone}`} maxLength={100} placeholder="" value={form.reporter_contact} onChange={set('reporter_contact')} />
+        </label>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="field-label">Jenis laporan<select className="field-input" value={form.type} onChange={set('type')}><option value="issue">Issue / Gangguan</option><option value="request">Request / Permintaan</option></select></label>
-        <label className="field-label">Kategori<select className="field-input" required value={form.category_id} onChange={set('category_id')}><option value="">Pilih kategori</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+        <label className="field-label">
+          Jenis laporan<RequiredMark />
+          <select className={`field-input ${inputTone}`} required aria-required="true" value={form.type} onChange={set('type')}><option value="issue">Issue / Gangguan</option><option value="request">Request / Permintaan</option></select>
+        </label>
+        <label className="field-label">
+          Kategori<RequiredMark />
+          <select className={`field-input ${inputTone}`} required aria-required="true" value={form.category_id} onChange={set('category_id')}><option value="">Pilih kategori</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
+        </label>
       </div>
-      {form.type === 'issue' && <label className="field-label">Nama aset<input className="field-input" maxLength={255} value={form.nama_aset} onChange={set('nama_aset')} placeholder="Opsional" /></label>}
-      <label className="field-label">Subjek<input className="field-input" required maxLength={255} value={form.subject} onChange={set('subject')} placeholder="Ringkasan kebutuhan atau kendala" /></label>
-      <label className="field-label">{form.type === 'request' ? 'Detail permintaan' : 'Deskripsi gangguan'}<textarea className="field-input min-h-36 resize-y" required maxLength={10000} value={form.description} onChange={set('description')} placeholder="Jelaskan konteks dan informasi yang membantu tim IT..." /></label>
-      <label className="field-label">Lampiran (opsional)<input className="field-input !h-auto py-2" type="file" accept={attachmentTypes} onChange={(event) => setAttachment(event.target.files?.[0] || null)} /><span className="mt-1.5 block text-xs font-normal text-slate-500">PNG, JPG, WEBP, atau PDF · Maksimal 5 MB</span></label>
+      {form.type === 'issue' && <label className="field-label">
+        Nama aset<OptionalTag />
+        <input className={`field-input ${inputTone}`} maxLength={255} value={form.nama_aset} onChange={set('nama_aset')} placeholder="" />
+      </label>}
+      <label className="field-label">
+        Subjek<RequiredMark />
+        <input className={`field-input ${inputTone}`} required aria-required="true" maxLength={255} value={form.subject} onChange={set('subject')} placeholder={form.type === 'request' ? 'Ringkasan kebutuhan atau layanan' : 'Ringkasan singkat kendala'} />
+      </label>
+      <label className="field-label">
+        {form.type === 'request' ? 'Detail permintaan' : 'Deskripsi gangguan'}<RequiredMark />
+        <textarea className={`field-input min-h-36 resize-y ${inputTone}`} required aria-required="true" maxLength={10000} value={form.description} onChange={set('description')} placeholder={form.type === 'request' ? 'Jelaskan kebutuhan layanan atau akses yang diminta...' : 'Jelaskan kronologi, waktu terjadi, dan lokasi kendala...'} />
+      </label>
+      <label className="field-label">
+        Lampiran<OptionalTag />
+        <input className="field-input !h-auto py-2 text-slate-900" type="file" accept={attachmentTypes} onChange={(event) => setAttachment(event.target.files?.[0] || null)} />
+        <span className="mt-1.5 block text-xs font-normal text-slate-500">PNG, JPG, WEBP, atau PDF · Maksimal 5 MB</span>
+      </label>
       <div className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
         <label htmlFor="website-field">Abaikan kolom ini</label><input id="website-field" tabIndex="-1" autoComplete="off" value={form.website} onChange={set('website')} />
       </div>

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { confirmPublicTicket, getErrorMessage, getPublicAttachmentUrl, postPublicTicketComment, publicApi } from '../api';
 import { AlertTriangle, Check, CheckCircle2, Download, FileText, Loader2, Plus, RotateCcw, Search, Send, X } from '../components/Icons';
 
@@ -29,11 +29,18 @@ function mergeTicket(current, incoming) {
 
 export default function TrackTicket() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const [ticketNumber, setTicketNumber] = useState(params.get('ticket') || '');
-  const [code, setCode] = useState(params.get('code') || '');
+  const initialState = location.state || {};
+  const [ticketNumber, setTicketNumber] = useState(initialState.ticket || params.get('ticket') || '');
+  const [code, setCode] = useState(initialState.code || params.get('code') || '');
+  const skipStateRef = useRef(false);
+  const ticketNumberRef = useRef(initialState.ticket || params.get('ticket') || '');
+  const codeRef = useRef(initialState.code || params.get('code') || '');
   const [ticket, setTicket] = useState(null);
   const hasTicket = Boolean(ticket);
+  useEffect(() => { ticketNumberRef.current = ticketNumber; }, [ticketNumber]);
+  useEffect(() => { codeRef.current = code; }, [code]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [commentBusy, setCommentBusy] = useState(false);
@@ -43,16 +50,26 @@ export default function TrackTicket() {
   const [confirmNote, setConfirmNote] = useState('');
   const [lightboxAttachment, setLightboxAttachment] = useState(null);
 
-  const load = useCallback(async (number = ticketNumber, trackingCode = code) => {
+  const load = useCallback(async (number = ticketNumberRef.current, trackingCode = codeRef.current) => {
     const { data } = await publicApi.get('/tickets/track', { params: { ticket: number, code: trackingCode } });
     setTicket(data.data);
     setError('');
     return data.data;
-  }, [ticketNumber, code]);
+  }, []);
 
   useEffect(() => {
-    const number = params.get('ticket') || '';
-    const trackingCode = params.get('code') || '';
+    if (skipStateRef.current) {
+      skipStateRef.current = false;
+      setTicketNumber('');
+      setCode('');
+      setTicket(null);
+      setError('');
+      return undefined;
+    }
+    const stateTicket = location.state?.ticket;
+    const stateCode = location.state?.code;
+    const number = stateTicket || params.get('ticket') || '';
+    const trackingCode = stateCode || params.get('code') || '';
     setTicketNumber(number);
     setCode(trackingCode);
     if (!number || !trackingCode) {
@@ -65,7 +82,7 @@ export default function TrackTicket() {
       if (active) setError(getErrorMessage(err));
     }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
-  }, [params, load]);
+  }, [params, location.state, load]);
 
   useEffect(() => {
     if (!hasTicket || !ticketNumber || !code) return undefined;
@@ -93,12 +110,30 @@ export default function TrackTicket() {
     };
   }, [hasTicket, ticketNumber, code, load]);
 
+  useEffect(() => {
+    if (!lightboxAttachment) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setLightboxAttachment(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxAttachment]);
+
   const submitLookup = (event) => {
     event.preventDefault();
     setError('');
     if (!ticketNumber.trim() || !code.trim()) return setError('Nomor tiket dan kode lacak wajib diisi.');
     setTicket(null);
-    setParams(new URLSearchParams({ ticket: ticketNumber.trim(), code: code.trim() }));
+    navigate('/cek-status', { replace: true, state: { ticket: ticketNumber.trim(), code: code.trim() } });
+  };
+
+  const resetLookup = () => {
+    skipStateRef.current = true;
+    setTicket(null);
+    setError('');
+    setTicketNumber('');
+    setCode('');
+    setParams(new URLSearchParams());
   };
 
   const submitComment = async (event) => {
@@ -170,19 +205,20 @@ export default function TrackTicket() {
   const canReply = ticket && ['Open', 'In Progress', 'Resolved'].includes(ticket.status);
 
   return <div className="mx-auto max-w-4xl">
-    <p className="text-sm font-semibold text-brand">Pelacakan tiket</p><h1 className="page-title">Cek Status Tiket</h1>
+    <h1 className="page-title">Cek Status Tiket</h1>
     <p className="mt-2 text-sm text-slate-600">Masukkan nomor tiket dan kode lacak yang Anda terima setelah validasi.</p>
-    <form onSubmit={submitLookup} className="surface-card mt-6 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+    {!ticket && <form onSubmit={submitLookup} className="surface-card mt-6 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
       <label className="field-label">Nomor Tiket<input className="field-input h-10 code-ticket" value={ticketNumber} onChange={(e) => setTicketNumber(e.target.value)} placeholder="TKT-2026-0001" /></label>
       <label className="field-label">Kode Lacak<input className="field-input h-10 code-ticket" value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX-XXXX" /></label>
       <button disabled={busy} className="primary-button h-10">{busy ? <Loader2 size={16} /> : <Search size={16} />}{busy ? 'Memeriksa...' : 'Lacak Tiket'}</button>
-    </form>
+    </form>}
+    {ticket && <div className="mt-4 flex flex-wrap items-center justify-end gap-3"><Link to="/" className="text-sm font-medium text-slate-600 hover:text-[#07213E] transition-colors">Kembali ke Beranda</Link><button type="button" onClick={resetLookup} className="secondary-button h-10">Cek Tiket Lain</button></div>}
     {error && <div role="alert" className="mt-5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
       <div className="flex items-start gap-2.5"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-red-600" /><span>{error}</span></div>
       <button type="button" onClick={() => { setError(''); setTicketNumber(''); setCode(''); setParams(new URLSearchParams()); }} className="btn-secondary !h-8 px-3 text-xs"><RotateCcw size={14} />Reset Pencarian</button>
     </div>}
     {!ticket && !busy && !error && <div className="mt-6 rounded-xl border border-slate-200/80 bg-white p-8 text-center">
-      <Search size={24} className="mx-auto text-slate-400" />
+      <Search size={24} aria-hidden="true" className="mx-auto text-slate-500" />
       <p className="mt-3 text-sm font-semibold text-ink">Belum ada tiket yang ditampilkan</p>
       <p className="mt-1 text-sm text-slate-500">Masukkan Nomor Tiket dan Kode Lacak di atas untuk melihat progres dan percakapan.</p>
     </div>}
@@ -211,7 +247,7 @@ export default function TrackTicket() {
       <div className="grid gap-5 border-y border-slate-100 py-5 sm:grid-cols-3">
         <Info label="PIC / Teknisi" value={ticket.assignee} />
         <Info label="Batas SLA" value={ticket.due_at ? new Date(ticket.due_at).toLocaleString('id-ID') : 'Belum ditentukan'} tabular />
-        <Info label="Pembaruan terakhir" value={ticket.updated_at ? new Date(ticket.updated_at).toLocaleString('id-ID') : '—'} tabular />
+        <Info label="Pembaruan terakhir" value={ticket.updated_at ? new Date(ticket.updated_at).toLocaleString('id-ID') : '-'} tabular />
       </div>
       <div className="py-5"><h3 className="text-sm font-bold text-ink">Deskripsi</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{ticket.description || 'Tidak ada deskripsi.'}</p></div>
       <div className="border-t border-slate-100 pt-5"><h3 className="text-sm font-bold text-ink">Aktivitas &amp; komentar publik</h3>
@@ -246,7 +282,7 @@ export default function TrackTicket() {
             <div className="min-w-0 flex-1 border-b border-slate-100 pb-2">
               <div className="flex flex-wrap justify-between gap-2">
                 <p className="font-medium text-slate-600">{item.actor_name || 'Pembaruan sistem'}</p>
-                <time className="num-tabular text-slate-400">{new Date(item.created_at).toLocaleString('id-ID')}</time>
+                <time className="num-tabular text-slate-500">{new Date(item.created_at).toLocaleString('id-ID')}</time>
               </div>
               <p className="mt-0.5 whitespace-pre-wrap break-words text-slate-500">{item.note || ([item.old_value, item.new_value].filter(Boolean).join(' → ')) || item.action}</p>
             </div>
@@ -282,14 +318,14 @@ export default function TrackTicket() {
       </div>}
     </section>}
     {lightboxAttachment && <div role="dialog" aria-modal="true" aria-label="Pratinjau lampiran" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setLightboxAttachment(null)}>
-      <button type="button" autoFocus aria-label="Tutup pratinjau" className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" onClick={() => setLightboxAttachment(null)}><X size={22} /></button>
+      <button type="button" autoFocus aria-label="Tutup pratinjau" className="absolute right-4 top-4 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-white/10 p-2 text-white hover:bg-white/20" onClick={() => setLightboxAttachment(null)}><X size={22} aria-hidden="true" /></button>
       <img src={getPublicAttachmentUrl(lightboxAttachment.id, ticketNumber, code)} alt={lightboxAttachment.original_name} referrerPolicy="no-referrer" className="max-h-[90vh] max-w-full rounded-lg object-contain" onClick={(event) => event.stopPropagation()} />
     </div>}
   </div>;
 }
 
 function Info({ label, value, tabular = false }) {
-  return <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p><p className={`mt-2 text-sm font-medium text-ink ${tabular ? 'num-tabular' : ''}`}>{value || '—'}</p></div>;
+  return <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p><p className={`mt-2 text-sm font-medium text-ink ${tabular ? 'num-tabular' : ''}`}>{value || '-'}</p></div>;
 }
 
 function formatFileSize(bytes) {
