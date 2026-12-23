@@ -39,6 +39,15 @@ export default function NotificationBell() {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
   const markAllRead = async () => {
     setBusy(true);
     try {
@@ -73,7 +82,7 @@ export default function NotificationBell() {
   };
 
   return <div className="relative">
-    <button type="button" aria-label={`Notifikasi, ${unreadCount} belum dibaca`} aria-expanded={open} onClick={() => setOpen((value) => !value)} className="relative grid h-9 w-9 place-items-center rounded-lg border border-slate-200/80 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#07213E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B] focus-visible:ring-offset-2">
+    <button type="button" aria-label={`Notifikasi, ${unreadCount} belum dibaca`} aria-expanded={open} onClick={() => setOpen((value) => !value)} className="relative grid h-11 w-11 place-items-center rounded-lg border border-slate-200/80 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#07213E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B] focus-visible:ring-offset-2 sm:h-9 sm:w-9">
       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
         <path d="M10 21h4" />

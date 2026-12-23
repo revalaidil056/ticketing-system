@@ -3,13 +3,13 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace']
       },
       colors: {
         ink: '#0F172A',
         muted: '#475569',
-        canvas: '#F8FAFC',
+        canvas: '#F4F7FB',
         brand: {
           DEFAULT: '#07213E',
           navy: '#07213E',

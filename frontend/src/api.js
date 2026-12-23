@@ -28,6 +28,22 @@ export function submitPublicTicket(formData, followUp) {
   return publicApi.post('/tickets', formData);
 }
 
+export function getMyPasswordChangeRequest() {
+  return api.get('/password-requests/me');
+}
+
+export function createPasswordChangeRequest(payload) {
+  return api.post('/password-requests', payload);
+}
+
+export function getPasswordChangeRequests(params = {}) {
+  return api.get('/password-requests', { params });
+}
+
+export function reviewPasswordChangeRequest(id, action, payload = {}) {
+  return api.post(`/password-requests/${encodeURIComponent(id)}/${action}`, payload);
+}
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('ticketing_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
