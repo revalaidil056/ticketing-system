@@ -10,3 +10,7 @@ uploads/
 # Vite cache
 .vite/
 frontend/.vite/
+
+# Local env files
+.env*.local
+*.local
