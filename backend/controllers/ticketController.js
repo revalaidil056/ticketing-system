@@ -219,7 +219,19 @@ exports.getTicket = async (req, res) => {
     if (!ticket || !canAccessTicket(req.user, ticket)) {
       return res.status(404).json({ success: false, message: 'Tiket tidak ditemukan' });
     }
-    res.json({ success: true, data: ticket });
+    const isAdmin = String(req.user?.role || '').trim().toLowerCase() === 'admin';
+    const [followUpTickets, mergedTicketsCount] = await Promise.all([
+      ticketModel.getFollowUpTickets(ticket.id),
+      isAdmin ? ticketModel.getMergedTicketsCount(ticket.id) : Promise.resolve(undefined)
+    ]);
+    res.json({
+      success: true,
+      data: {
+        ...ticket,
+        follow_up_tickets: followUpTickets,
+        ...(isAdmin ? { merged_tickets_count: mergedTicketsCount } : {})
+      }
+    });
   } catch (error) {
     respondError(res, error, 'Gagal mengambil detail tiket');
   }

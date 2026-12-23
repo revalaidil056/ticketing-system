@@ -189,6 +189,18 @@ exports.submitTicket = async (req, res) => {
           error.status = 400;
           throw error;
         }
+        const pendingFollowUp = await client.query(
+          `SELECT 1 FROM tickets
+           WHERE parent_ticket_id = $1
+             AND validation_status = 'pending'
+           LIMIT 1`,
+          [parent.id]
+        );
+        if (pendingFollowUp.rows.length > 0) {
+          const error = new Error('Laporan lanjutan untuk tiket ini sedang menunggu validasi. Mohon tunggu hingga ditinjau Admin.');
+          error.status = 409;
+          throw error;
+        }
         parentTicketId = parent.id;
       }
       const category = await categoryModel.getActiveCategory(Number(category_id), client);

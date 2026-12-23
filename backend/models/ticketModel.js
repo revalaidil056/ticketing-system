@@ -69,6 +69,29 @@ async function getTicketById(ticketId, client = pool, forUpdate = false) {
   return result.rows[0] || null;
 }
 
+async function getFollowUpTickets(parentTicketId) {
+  const result = await pool.query(
+    `SELECT id, ticket_number, subject, status, created_at
+     FROM tickets
+     WHERE parent_ticket_id = $1
+       AND validation_status = 'approved'
+     ORDER BY created_at ASC, id ASC`,
+    [parentTicketId]
+  );
+  return result.rows;
+}
+
+async function getMergedTicketsCount(parentTicketId) {
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS total
+     FROM tickets
+     WHERE parent_ticket_id = $1
+       AND validation_status = 'merged'`,
+    [parentTicketId]
+  );
+  return result.rows[0]?.total || 0;
+}
+
 async function getTickets(filters = {}) {
   const conditions = ["t.validation_status = 'approved'"];
   const values = [];
@@ -212,6 +235,29 @@ async function updateTicket(ticketId, fields, client = pool) {
   return result.rows[0] || null;
 }
 
+async function getFollowUpTickets(parentTicketId) {
+  const result = await pool.query(
+    `SELECT id, ticket_number, subject, status, created_at
+     FROM tickets
+     WHERE parent_ticket_id = $1
+       AND validation_status = 'approved'
+     ORDER BY created_at ASC, id ASC`,
+    [parentTicketId]
+  );
+  return result.rows;
+}
+
+async function getMergedTicketsCount(parentTicketId) {
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS total
+     FROM tickets
+     WHERE parent_ticket_id = $1
+       AND validation_status = 'merged'`,
+    [parentTicketId]
+  );
+  return result.rows[0]?.total || 0;
+}
+
 async function addActivity(activity, client = pool) {
   const result = await client.query(
     `INSERT INTO ticket_activities
@@ -256,6 +302,8 @@ async function getTicketStatistics(filters = {}) {
 module.exports = {
   createTicket,
   getTicketById,
+  getFollowUpTickets,
+  getMergedTicketsCount,
   getTickets,
   getNeedsReplyCounts,
   getTicketNeedsReply,
