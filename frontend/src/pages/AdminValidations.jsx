@@ -33,6 +33,7 @@ export default function AdminValidations() {
   const [dateTo, setDateTo] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [rejectionTemplate, setRejectionTemplate] = useState('Duplikat');
@@ -55,6 +56,7 @@ export default function AdminValidations() {
   const selectedOnPage = pageIds.filter((id) => selectedIds.includes(id)).length;
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const { data } = await api.get('/admin/ticket-validations', {
         params: {
@@ -70,6 +72,8 @@ export default function AdminValidations() {
       setError('');
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
     }
   }, [status, page, limit, search, categoryId, priority, ticketType, dateFrom, dateTo]);
 
@@ -268,7 +272,7 @@ export default function AdminValidations() {
 
   return <div>
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div><p className="text-sm font-medium text-slate-500">Administrasi</p><h1 className="page-title">Validasi Tiket</h1><p className="mt-1 text-sm text-slate-600">Tinjau laporan publik sebelum tiket masuk ke antrean tim IT.</p></div>
+      <div><h1 className="page-title">Validasi Tiket</h1><p className="mt-1 text-sm text-slate-600">Tinjau laporan publik sebelum tiket masuk ke antrean tim IT.</p></div>
       <span className="num-tabular rounded-full bg-amber-50 px-3.5 py-1.5 text-sm font-semibold text-amber-800">{pendingCount} menunggu</span>
     </div>
     {error && !rejecting && !merging && !confirmAll && <div role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</div>}
@@ -283,8 +287,8 @@ export default function AdminValidations() {
           <span className="rounded-full bg-red-50 px-3 py-1.5 font-semibold text-red-800">Gagal {outbox.failed || 0}</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={loadOutbox} className="secondary-button !h-9"><RefreshCw size={14} />Refresh</button>
-          {outbox.failed > 0 && <button type="button" disabled={busy} onClick={retryFailed} className="secondary-button !h-9"><RefreshCw size={14} />Kirim Ulang yang Gagal</button>}
+          <button type="button" onClick={loadOutbox} className="secondary-button !h-11"><RefreshCw size={14} aria-hidden="true" />Refresh</button>
+          {outbox.failed > 0 && <button type="button" disabled={busy} onClick={retryFailed} className="secondary-button !h-11"><RefreshCw size={14} aria-hidden="true" />Kirim Ulang yang Gagal</button>}
         </div>
       </div>
       {(outboxError || outbox.latestFailed?.length > 0) && <div className="mt-3 border-t border-slate-100 pt-3">
@@ -294,13 +298,14 @@ export default function AdminValidations() {
     </section>
 
     <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Status validasi">
-      {tabs.map(([value, label]) => <button key={value} role="tab" aria-selected={status === value} onClick={() => { setStatus(value); setPage(1); setSelectedIds([]); }} className={`num-tabular inline-flex h-10 items-center rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B] ${status === value ? 'bg-[#07213E] text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}{value === 'pending' ? ` (${pendingCount})` : ''}</button>)}
+      {tabs.map(([value, label]) => <button key={value} role="tab" aria-selected={status === value} onClick={() => { setStatus(value); setPage(1); setSelectedIds([]); }} className={`num-tabular inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA83B] ${status === value ? 'bg-[#07213E] text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}{value === 'pending' ? ` (${pendingCount})` : ''}</button>)}
     </div>
 
     <div className="mb-4 flex flex-wrap items-center gap-3 overflow-visible">
       <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
-        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input aria-label="Cari pengajuan" placeholder="Cari nomor, subjek, pelapor..." className="field-input !mt-0 pl-9" value={search} onChange={updateFilter(setSearch)} />
+        <label htmlFor="validation-search" className="field-label mb-1.5">Cari Pengajuan</label>
+        <div className="relative"><Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+        <input id="validation-search" placeholder="Cari nomor, subjek, pelapor..." className="field-input !mt-0 pl-9" value={search} onChange={updateFilter(setSearch)} /></div>
       </div>
       <FilterPopover activeCount={activeFilterCount} onReset={resetFilters}>
         <label className="filter-field-label">Kategori
@@ -345,11 +350,11 @@ export default function AdminValidations() {
     </div>}
 
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
-      <p className="num-tabular">{total === 0 ? '0 dari 0' : `${(page - 1) * limit + 1}–${Math.min(page * limit, total)} dari ${total}`}</p>
+      <p className="num-tabular">{total === 0 ? '0 dari 0' : `${(page - 1) * limit + 1} sampai ${Math.min(page * limit, total)} dari ${total}`}</p>
       <div className="flex gap-2">
-        <button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="secondary-button !h-9 disabled:opacity-40"><ArrowLeft size={14} />Sebelumnya</button>
+        <button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="secondary-button !h-11 disabled:opacity-40"><ArrowLeft size={14} aria-hidden="true" />Sebelumnya</button>
         <span className="num-tabular self-center text-xs">Halaman {page} / {pageCount}</span>
-        <button type="button" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="secondary-button !h-9 disabled:opacity-40">Berikutnya<ArrowRight size={14} /></button>
+        <button type="button" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="secondary-button !h-11 disabled:opacity-40">Berikutnya<ArrowRight size={14} aria-hidden="true" /></button>
       </div>
     </div>
 
@@ -357,7 +362,8 @@ export default function AdminValidations() {
       <input ref={selectAllRef} type="checkbox" checked={pageIds.length > 0 && selectedOnPage === pageIds.length} onChange={(event) => togglePageSelection(event.target.checked)} />
       Pilih semua di halaman ini
     </label>}
-    <div className="space-y-5">
+    {loading && <p className="surface-card py-8 text-center text-sm text-slate-600">Memuat pengajuan...</p>}
+    <div className={`space-y-5 ${loading ? 'hidden' : ''}`}>
       {items.map((ticket) => <article key={ticket.id} className="surface-card">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-start gap-3">
@@ -368,13 +374,13 @@ export default function AdminValidations() {
         </div>
         <div className="grid gap-4 py-5 sm:grid-cols-2 lg:grid-cols-4">
           <Info label="Pelapor" value={ticket.reporter_name} /><Info label="Email" value={ticket.reporter_email} />
-          <Info label="Departemen" value={ticket.reporter_department || ticket.department} /><Info label="Kontak WA / ekstensi" value={ticket.reporter_contact || '—'} />
+          <Info label="Departemen" value={ticket.reporter_department || ticket.department} /><Info label="Kontak WA / ekstensi" value={ticket.reporter_contact || 'Tidak tersedia'} />
         </div>
-        <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{ticket.ticket_type === 'request' ? 'Detail permintaan' : 'Deskripsi gangguan'}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{ticket.detail_permintaan || ticket.deskripsi_gangguan || ticket.description}</p></div>
+        <div className="border-t border-slate-100 pt-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{ticket.ticket_type === 'request' ? 'Detail permintaan' : 'Deskripsi gangguan'}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{ticket.detail_permintaan || ticket.deskripsi_gangguan || ticket.description}</p></div>
         {ticket.nama_aset && <div className="mt-4"><Info label="Nama aset" value={ticket.nama_aset} /></div>}
         {ticket.attachments?.length > 0 && <div className="mt-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Lampiran</p><ul className="mt-2 flex flex-wrap gap-2">{ticket.attachments.map((file) => <li key={file.id}><button onClick={() => downloadAttachment(ticket, file, setError)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-brand hover:bg-brand-tint"><Download size={14} />{file.original_name} <span className="num-tabular text-slate-500">({Math.ceil(file.size_bytes / 1024)} KB)</span></button></li>)}</ul></div>}
         {ticket.rejection_reason && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"><b>Catatan:</b> {ticket.rejection_reason}</p>}
-        {ticket.validation_status === 'approved' && ticket.tracking_code && <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+        {ticket.validation_status === 'approved' && ticket.tracking_code && <div className="mt-4 border-t border-emerald-200 pt-4">
           <p className="text-sm font-bold text-emerald-900">Tiket telah diterbitkan</p><div className="mt-2 grid gap-2 text-sm sm:grid-cols-2"><Info label="Nomor tiket" value={ticket.ticket_number} mono /><Info label="Kode lacak" value={ticket.tracking_code} mono /></div>
           <p className="mt-3 break-all text-xs text-slate-600">{trackingUrl(ticket)}</p>
           <div className="mt-3 flex flex-wrap gap-2"><button onClick={() => copy(messageFor(ticket))} className="secondary-button"><Copy size={15} />Salin Pesan Siap Kirim</button>{waLink(ticket.reporter_contact, messageFor(ticket)) && <a className="primary-button" target="_blank" rel="noreferrer" href={waLink(ticket.reporter_contact, messageFor(ticket))}><ExternalLink size={15} />Kirim via WhatsApp</a>}<a className="secondary-button" href={trackingUrl(ticket)} target="_blank" rel="noreferrer"><ExternalLink size={15} />Buka Link Real-Time</a></div>
@@ -400,14 +406,14 @@ export default function AdminValidations() {
           </select>
         </label>
         <label className="filter-field-label">Alasan<textarea required maxLength={2000} className="field-input !mt-1 min-h-28 w-full resize-y" value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-        <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={() => { setError(''); setRejecting(false); }}><X size={16} />Batal</button><button disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-red-700 disabled:opacity-60">{busy ? <Loader2 size={16} /> : <XCircle size={16} />}{busy ? 'Memproses...' : 'Konfirmasi Tolak'}</button></div>
+        <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={() => { setError(''); setRejecting(false); }}><X size={16} aria-hidden="true" />Batal</button><button disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60">{busy ? <Loader2 size={16} /> : <XCircle size={16} aria-hidden="true" />}{busy ? 'Memproses...' : 'Konfirmasi Tolak'}</button></div>
       </form>
     </Modal>}
     {merging && <Modal title="Gabung ke tiket induk" onClose={() => { setError(''); setMerging(false); }}>
       <form onSubmit={mergeSelected} className="space-y-4">
         <p className="text-sm text-slate-600">{selectedIds.length} pengajuan akan digabungkan. Email hanya menyebut nomor tiket induk, tanpa kode lacak.</p>
         {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-        <div className="flex gap-2"><input className="field-input !mt-0 min-w-0 flex-1" placeholder="Cari nomor atau subjek tiket induk" value={parentSearch} onChange={(event) => setParentSearch(event.target.value)} /><button type="button" className="btn-secondary" disabled={busy} onClick={loadParents}><Search size={15} />Cari</button></div>
+        <div className="flex flex-wrap items-end gap-2"><label className="field-label min-w-0 flex-1">Cari Tiket Induk<input className="field-input !mt-1 min-w-0" placeholder="Nomor atau subjek tiket induk" value={parentSearch} onChange={(event) => setParentSearch(event.target.value)} /></label><button type="button" className="btn-secondary" disabled={busy} onClick={loadParents}><Search size={15} aria-hidden="true" />Cari</button></div>
         <label className="filter-field-label">Tiket induk (approved)
           <select required className="field-input !mt-1" value={parentId} onChange={(event) => setParentId(event.target.value)}>
             <option value="">Pilih tiket induk</option>{parentTickets.map((ticket) => <option key={ticket.id} value={ticket.id}>{ticket.ticket_number} · {ticket.subject}</option>)}
@@ -444,7 +450,7 @@ export default function AdminValidations() {
         {result.parentTicketNumber && <p className="text-sm text-slate-600">Tiket induk: <b className="code-ticket">{result.parentTicketNumber}</b></p>}
         {result.action === 'approve' && result.items.length > 20
           ? <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">{result.items.length} hasil, tanpa tombol WhatsApp per baris</span><button type="button" onClick={exportCsv} className="btn-brand"><Download size={15} />Export CSV</button><button type="button" onClick={() => { setResult(null); document.getElementById('email-outbox-panel')?.scrollIntoView({ behavior: 'smooth' }); }} className="btn-secondary"><Eye size={15} />Status email</button></div>
-          : result.action === 'approve' && result.items.length > 0 && <div className="max-h-72 space-y-3 overflow-y-auto">{result.items.map((item) => <div key={item.id} className="rounded-xl border border-slate-200 p-3"><p className="code-ticket text-sm font-bold text-ink">{item.request_ref} · {item.ticket_number}</p><p className="mt-1 text-xs text-slate-600">{item.reporter_name} · {item.email_status === 'queued' ? 'Email antrean' : 'Tanpa email'}</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className="secondary-button !h-9" onClick={() => copy(messageFor(item))}><Copy size={14} />Salin</button>{waLink(item.reporter_contact, messageFor(item)) && <a className="primary-button !h-9" target="_blank" rel="noreferrer" href={waLink(item.reporter_contact, messageFor(item))}><ExternalLink size={14} />Kirim WA</a>}</div></div>)}</div>}
+          : result.action === 'approve' && result.items.length > 0 && <div className="max-h-72 divide-y divide-slate-200 overflow-y-auto">{result.items.map((item) => <div key={item.id} className="py-3 first:pt-0"><p className="code-ticket text-sm font-bold text-ink">{item.request_ref} · {item.ticket_number}</p><p className="mt-1 text-xs text-slate-600">{item.reporter_name} · {item.email_status === 'queued' ? 'Email antrean' : 'Tanpa email'}</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className="secondary-button !h-11" onClick={() => copy(messageFor(item))}><Copy size={14} aria-hidden="true" />Salin</button>{waLink(item.reporter_contact, messageFor(item)) && <a className="primary-button !h-11" target="_blank" rel="noreferrer" href={waLink(item.reporter_contact, messageFor(item))}><ExternalLink size={14} aria-hidden="true" />Kirim WA</a>}</div></div>)}</div>}
         {result.action === 'approve' && result.items.length > 1 && result.items.length <= 20 && <button type="button" className="secondary-button" onClick={() => copy(result.items.map(messageFor).join('\n\n'))}><Copy size={15} />Salin Semua</button>}
       </div>
     </Modal>}
@@ -468,7 +474,7 @@ async function downloadAttachment(ticket, attachment, setError) {
 }
 
 function Info({ label, value, mono = false }) {
-  return <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className={`mt-1 break-words text-sm font-medium text-ink ${mono ? 'code-ticket' : ''}`}>{value || '—'}</p></div>;
+  return <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</p><p className={`mt-1 break-words text-sm font-medium text-ink ${mono ? 'code-ticket' : ''}`}>{value || 'Tidak tersedia'}</p></div>;
 }
 
 function ResultCount({ label, value }) {
@@ -476,9 +482,16 @@ function ResultCount({ label, value }) {
 }
 
 function Modal({ title, children, onClose, wide = false }) {
+  useEffect(() => {
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
   return <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-slate-900/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section role="dialog" aria-modal="true" aria-label={title} className={`my-auto w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} rounded-2xl bg-white p-6 shadow-xl`}>
-      <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-lg font-bold text-ink">{title}</h2><button type="button" aria-label="Tutup" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-ink"><X size={16} /></button></div>{children}
+    <section role="dialog" aria-modal="true" aria-label={title} className={`my-auto w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} rounded-xl bg-white p-6 shadow-xl`}>
+      <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-lg font-bold text-ink">{title}</h2><button type="button" aria-label="Tutup" onClick={onClose} className="grid h-11 w-11 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-ink"><X size={16} aria-hidden="true" /></button></div>{children}
     </section>
   </div>;
 }

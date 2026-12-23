@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from './Dashboard';
-import { ArrowLeft, ArrowRight, Eye, Loader2, Lock, MessageSquare, Save, Search, Send } from '../components/Icons';
+import { ArrowLeft, ArrowRight, Download, Eye, Loader2, Lock, MessageSquare, Save, Search, Send } from '../components/Icons';
 
 const pageSize = 25;
 const tabLabels = [
@@ -187,21 +187,20 @@ export default function Conversations() {
 
   return <div className="min-w-0">
     <div className="mb-5">
-      <p className="text-sm text-slate-500">Ruang kerja helpdesk</p>
       <h1 className="page-title">Percakapan</h1>
       <p className="mt-1 text-sm text-slate-500">Tindak lanjuti pesan pelapor tanpa meninggalkan antrean.</p>
     </div>
     {error && <div role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-    <div className="grid min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-soft lg:h-[calc(100vh-16rem)] lg:min-h-[32rem] lg:grid-cols-[360px_minmax(0,1fr)]">
+    <div className="grid min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white lg:h-[calc(100vh-16rem)] lg:min-h-[32rem] lg:grid-cols-[360px_minmax(0,1fr)]">
       <aside className={`${selectedId ? 'hidden' : 'flex'} min-h-0 min-w-0 flex-col border-r border-slate-200 lg:flex`}>
         <div className="border-b border-slate-100 p-4">
-          <label className="sr-only" htmlFor="conversation-search">Cari percakapan</label>
+          <label className="field-label mb-1.5" htmlFor="conversation-search">Cari Percakapan</label>
           <div className="relative">
-            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <input id="conversation-search" className="field-input !mt-0 pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nomor, subjek, atau pemohon..." />
           </div>
           <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Filter percakapan">
-            {tabLabels.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => changeTab(value)} className={`min-w-0 rounded-lg px-1.5 py-2 text-[11px] font-semibold leading-tight transition sm:text-xs ${tab === value ? 'bg-white text-brand shadow-sm' : 'text-slate-500 hover:text-ink'}`}>{label}</button>)}
+            {tabLabels.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => changeTab(value)} className={`min-h-11 min-w-0 rounded-lg border px-1.5 py-2 text-[11px] font-semibold leading-tight transition sm:text-xs ${tab === value ? 'border-slate-200 bg-white text-[#07213E]' : 'border-transparent text-slate-600 hover:text-ink'}`}>{label}</button>)}
           </div>
           {tab === 'waiting' && <p className="num-tabular mt-2 text-xs text-slate-500">{summary.needs_reply_queue_count} menunggu balasan</p>}
         </div>
@@ -227,17 +226,17 @@ export default function Conversations() {
           {!loadingList && !threads.length && <div className="p-5 text-center">
             <p className="text-sm font-semibold text-ink">Tidak ada percakapan</p>
             <p className="mt-1 text-xs text-slate-500">{tab === 'waiting' ? 'Belum ada tiket yang menunggu balasan pelapor.' : 'Coba ubah pencarian atau filter.'}</p>
-            {showEmptyMineAction && <div className="mt-4 rounded-xl bg-brand-tint/70 p-3">
+            {showEmptyMineAction && <div className="mt-4 border-t border-slate-200 pt-3">
               <p className="num-tabular text-xs text-slate-600">{summary.needs_reply_queue_count} tiket menunggu balasan di antrean.</p>
-              <button type="button" onClick={() => changeTab('active')} className="mt-2 text-xs font-bold text-brand hover:underline">Lihat semua percakapan aktif →</button>
+              <button type="button" onClick={() => changeTab('active')} className="mt-2 min-h-11 text-xs font-bold text-brand hover:underline">Lihat semua percakapan aktif</button>
             </div>}
           </div>}
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-slate-100 p-3">
           <span className="num-tabular text-xs text-slate-500">{pagination.total} tiket</span>
           <div className="flex gap-2">
-            <button type="button" disabled={page <= 1 || loadingList} onClick={() => changePage(page - 1)} className="secondary-button !h-8 !px-2.5 !text-xs"><ArrowLeft size={14} />Sebelumnya</button>
-            <button type="button" disabled={!pagination.totalPages || page >= pagination.totalPages || loadingList} onClick={() => changePage(page + 1)} className="secondary-button !h-8 !px-2.5 !text-xs">Berikutnya<ArrowRight size={14} /></button>
+            <button type="button" disabled={page <= 1 || loadingList} onClick={() => changePage(page - 1)} className="secondary-button !h-11 !px-2.5 !text-xs"><ArrowLeft size={14} aria-hidden="true" />Sebelumnya</button>
+            <button type="button" disabled={!pagination.totalPages || page >= pagination.totalPages || loadingList} onClick={() => changePage(page + 1)} className="secondary-button !h-11 !px-2.5 !text-xs">Berikutnya<ArrowRight size={14} aria-hidden="true" /></button>
           </div>
         </div>
       </aside>
@@ -249,14 +248,14 @@ export default function Conversations() {
         {selectedId && loadingThread && <p className="p-6 text-sm text-slate-500">Memuat detail percakapan...</p>}
         {selectedId && !loadingThread && ticket && <>
           <header className="border-b border-slate-100 p-4 sm:p-5">
-            <button type="button" onClick={backToList} className="btn-secondary !h-8 mb-3 px-2.5 text-xs lg:hidden"><ArrowLeft size={14} />Kembali</button>
+            <button type="button" onClick={backToList} className="btn-secondary !h-11 mb-3 px-2.5 text-xs lg:hidden"><ArrowLeft size={14} aria-hidden="true" />Kembali</button>
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="code-ticket text-xs text-brand">{ticket.ticket_number}</p>
                 <h2 className="mt-1 break-words text-base font-bold text-ink sm:text-lg">{ticket.subject}</h2>
                 <p className="mt-1 text-sm text-slate-600">{ticket.reporter_name || 'Pemohon'} <span className="mx-1 text-slate-300">·</span> PIC: {ticket.assigned_name || 'Belum ditugaskan'}</p>
               </div>
-              <div className="flex shrink-0 items-center gap-2"><StatusBadge status={ticket.status} /><Link to={`/tickets/${ticket.id}`} className="secondary-button !h-9 !px-3 !text-xs"><Eye size={14} />Buka Detail Tiket</Link></div>
+              <div className="flex shrink-0 items-center gap-2"><StatusBadge status={ticket.status} /><Link to={`/tickets/${ticket.id}`} className="secondary-button !h-11 !px-3 !text-xs"><Eye size={14} aria-hidden="true" />Buka Detail Tiket</Link></div>
             </div>
           </header>
           <div className="sidebar-scroll min-h-[18rem] flex-1 scroll-smooth space-y-3 overflow-y-auto bg-slate-50/60 p-4 sm:p-5 lg:min-h-0">
@@ -283,15 +282,15 @@ export default function Conversations() {
               ? <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-600">Tiket sudah ditutup dan diarsipkan; percakapan tidak menerima balasan baru.</p>
               : <form onSubmit={sendReply}>
                   <div className="mb-3 flex flex-wrap gap-2">
-                    <button type="button" onClick={() => setMode('public')} aria-pressed={mode === 'public'} className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${mode === 'public' ? 'bg-[#07213E] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}><MessageSquare size={14} />Balas Pelapor</button>
-                    <button type="button" onClick={() => setMode('internal')} aria-pressed={mode === 'internal'} className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${mode === 'internal' ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200'}`}><Lock size={14} />Catatan Internal</button>
+                    <button type="button" onClick={() => setMode('public')} aria-pressed={mode === 'public'} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${mode === 'public' ? 'bg-[#07213E] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}><MessageSquare size={14} aria-hidden="true" />Balas Pelapor</button>
+                    <button type="button" onClick={() => setMode('internal')} aria-pressed={mode === 'internal'} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${mode === 'internal' ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200'}`}><Lock size={14} aria-hidden="true" />Catatan Internal</button>
                   </div>
-                  {mode === 'internal' && <p className="mb-2 text-xs font-medium text-amber-900">Hanya terlihat tim IT — tidak terlihat oleh pelapor.</p>}
-                  <label className="sr-only" htmlFor="conversation-reply">Tulis balasan</label>
+                  {mode === 'internal' && <p className="mb-2 text-xs font-medium text-amber-900">Hanya terlihat tim IT, tidak terlihat oleh pelapor.</p>}
+                  <label className="field-label mb-1.5" htmlFor="conversation-reply">{mode === 'public' ? 'Tulis Balasan' : 'Catatan Internal'}</label>
                   <textarea id="conversation-reply" className="field-input !mt-0 min-h-28 resize-y" maxLength={10000} value={body} onChange={(event) => setBody(event.target.value)} onKeyDown={(event) => { if (event.ctrlKey && event.key === 'Enter') { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={mode === 'public' ? 'Tulis balasan untuk pelapor...' : 'Tulis catatan untuk tim IT...'} />
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                     <span className="num-tabular text-xs text-slate-500">{body.length}/10000 · Ctrl+Enter untuk kirim</span>
-                    <button type="submit" disabled={sending || !body.trim()} className={mode === 'public' ? 'btn-brand' : 'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-amber-700 px-4 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60'}>{sending ? <Loader2 size={16} /> : mode === 'public' ? <Send size={16} /> : <Save size={16} />}{sending ? 'Mengirim...' : mode === 'public' ? 'Kirim Balasan' : 'Simpan Catatan'}</button>
+                    <button type="submit" disabled={sending || !body.trim()} className={mode === 'public' ? 'btn-brand' : 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-amber-700 px-4 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60'}>{sending ? <Loader2 size={16} /> : mode === 'public' ? <Send size={16} aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}{sending ? 'Mengirim...' : mode === 'public' ? 'Kirim Balasan' : 'Simpan Catatan'}</button>
                   </div>
                 </form>}
           </div>

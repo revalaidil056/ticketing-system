@@ -62,6 +62,7 @@ export default function Tickets() {
   const [pagination, setPagination] = useState({ total: 0, totalPages: 0, limit: 20 });
   const [needsReplyCount, setNeedsReplyCount] = useState(0);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const params = new URLSearchParams(queryString);
@@ -123,6 +124,7 @@ export default function Tickets() {
   };
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const { data } = await api.get('/tickets', {
         params: {
@@ -144,6 +146,7 @@ export default function Tickets() {
       setPagination(data.pagination);
       setError('');
     } catch (err) { setError(getErrorMessage(err)); }
+    finally { setLoading(false); }
   }, [filters, page]);
 
   useEffect(() => {
@@ -185,7 +188,7 @@ export default function Tickets() {
     : isAdminOverdue
       ? ['Melewati SLA', 'Tiket aktif yang sudah melewati batas waktu SLA.']
     : isAdminQueue
-      ? ['Tiket aktif', 'Tiket dengan status Open dan In Progress.']
+      ? ['Tiket Aktif', 'Tiket dengan status Open dan In Progress.']
       : ['Semua Tiket', 'Filter dan cari tiket dari seluruh status.'];
   const defaultFilters = readDefaultFilters(searchParams, isAgent, isAdminQueue);
   const filterLabels = {
@@ -217,7 +220,7 @@ export default function Tickets() {
 
   return <div>
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-      <div><p className="text-sm text-slate-500">{isAgent ? 'Operasional teknisi' : 'Daftar layanan'}</p><h1 className="page-title">{title}</h1><p className="mt-1 text-sm text-slate-500">{subtitle}</p></div>
+      <div><h1 className="page-title">{title}</h1><p className="mt-1 text-sm text-slate-600">{subtitle}</p></div>
     </div>
     <section className="surface-card">
       {((isAgent && ['mine', 'queue'].includes(view)) || (user.role === 'admin' && !isAdminOverdue)) && <div className="mb-4 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Tampilan tiket">
@@ -225,7 +228,7 @@ export default function Tickets() {
           {[
             ['mine', 'Tugas Saya'],
             ['queue', 'Pantauan Tim (Semua Aktif)']
-          ].map(([tabView, label]) => <button key={tabView} type="button" role="tab" aria-selected={view === tabView} onClick={() => changeTab(tabView, 'active', tabView === 'mine' ? 'me' : '')} className={`rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${view === tabView ? 'bg-white text-[#07213E] shadow-sm' : 'text-slate-600 hover:text-[#07213E]'}`}>{label}</button>)}
+          ].map(([tabView, label]) => <button key={tabView} type="button" role="tab" aria-selected={view === tabView} onClick={() => changeTab(tabView, 'active', tabView === 'mine' ? 'me' : '')} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-semibold transition sm:text-sm ${view === tabView ? 'border-slate-200 bg-white text-[#07213E]' : 'border-transparent text-slate-600 hover:text-[#07213E]'}`}>{label}</button>)}
         </> : <>
           {[
             ['all', 'Semua'],
@@ -238,15 +241,18 @@ export default function Tickets() {
               : tabStatus === 'active'
                 ? filters.status === 'active'
                 : filters.status === tabStatus;
-            return <button key={tabStatus} type="button" role="tab" aria-selected={selected} onClick={() => changeTab(tabStatus === 'active' ? 'queue' : '', tabStatus === 'all' ? '' : tabStatus, '')} className={`rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${selected ? 'bg-white text-[#07213E] shadow-sm' : 'text-slate-600 hover:text-[#07213E]'}`}>{label}</button>;
+            return <button key={tabStatus} type="button" role="tab" aria-selected={selected} onClick={() => changeTab(tabStatus === 'active' ? 'queue' : '', tabStatus === 'all' ? '' : tabStatus, '')} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-semibold transition sm:text-sm ${selected ? 'border-slate-200 bg-white text-[#07213E]' : 'border-transparent text-slate-600 hover:text-[#07213E]'}`}>{label}</button>;
           })}
         </>}
       </div>}
       <div className="relative z-20 mb-5 overflow-visible">
         <div className="flex flex-wrap items-center gap-2.5 overflow-visible">
-          <div className="relative max-w-sm flex-1 min-w-[200px]">
-            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input aria-label="Cari tiket" className="field-input !mt-0 pl-9" placeholder="Nomor, subjek, deskripsi..." value={filters.search} onChange={setFilter('search')} />
+          <div className="min-w-[200px] max-w-sm flex-1">
+            <label htmlFor="ticket-search" className="field-label mb-1.5">Cari Tiket</label>
+            <div className="relative">
+              <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input id="ticket-search" className="field-input !mt-0 pl-9" placeholder="Nomor, subjek, deskripsi..." value={filters.search} onChange={setFilter('search')} />
+            </div>
           </div>
           {staff && <FilterPopover activeCount={filterChips.length} onReset={resetFilters}>
             <label className="filter-field-label">Status
@@ -295,13 +301,13 @@ export default function Tickets() {
         {filterChips.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2">
           {filterChips.map(({ key, label }) => <span key={key} className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-tint py-1 pl-3 pr-1.5 text-xs font-semibold text-[#07213E]">
             <span className="truncate">{label}</span>
-            <button type="button" aria-label={`Hapus filter ${filterLabels[key]}`} onClick={() => updateFilter(key, defaultFilters[key])} className="grid h-4 w-4 place-items-center rounded-full text-[#07213E] hover:bg-[#07213E]/15"><X size={12} /></button>
+            <button type="button" aria-label={`Hapus filter ${filterLabels[key]}`} onClick={() => updateFilter(key, defaultFilters[key])} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#07213E] hover:bg-[#07213E]/15"><X size={14} aria-hidden="true" /></button>
           </span>)}
           <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 underline-offset-2 hover:text-brand hover:underline"><RotateCcw size={12} />Reset semua</button>
         </div>}
       </div>
       {error && <div role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-      <TicketTable tickets={tickets} admin={user.role === 'admin'} showAssignee={isAgent && view === 'queue'} />
+      {loading ? <p className="py-10 text-center text-sm text-slate-600">Memuat tiket...</p> : <TicketTable tickets={tickets} admin={user.role === 'admin'} showAssignee={isAgent && view === 'queue'} />}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <p className="num-tabular text-sm text-slate-600">{pagination.total} tiket · Halaman {page} dari {Math.max(pagination.totalPages, 1)}</p>
         <div className="flex gap-2">

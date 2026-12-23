@@ -134,7 +134,7 @@ export default function TicketDetail() {
     <Link to="/tickets" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-brand"><ArrowLeft size={15} />Kembali ke riwayat</Link>
     <div className="surface-card mt-4">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
-        <div><p className="text-xs font-semibold uppercase tracking-wider text-brand"><span className="code-ticket">{ticket.ticket_number}</span> · {ticket.ticket_type}</p><h1 className="mt-2 text-2xl font-bold text-ink">{ticket.subject}</h1><p className="num-tabular mt-2 text-sm text-slate-600">Dibuat {new Date(ticket.created_at).toLocaleString('id-ID')} oleh {ticket.creator_name || user.name}</p>{ticket.parent_ticket_id && ticket.parent_ticket_number && <Link to={`/tickets/${ticket.parent_ticket_id}`} className="mt-3 inline-flex rounded-full bg-brand-tint px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand/15">Lanjutan dari <span className="code-ticket ml-1">{ticket.parent_ticket_number}</span></Link>}</div>
+        <div><p className="text-xs font-semibold uppercase tracking-wider text-brand"><span className="code-ticket">{ticket.ticket_number}</span> · {ticket.ticket_type}</p><h1 className="mt-2 text-2xl font-bold text-ink">{ticket.subject}</h1><p className="num-tabular mt-2 text-sm text-slate-600">Dibuat {new Date(ticket.created_at).toLocaleString('id-ID')} oleh {ticket.creator_name || user.name}</p>{ticket.parent_ticket_id && ticket.parent_ticket_number && <Link to={`/tickets/${ticket.parent_ticket_id}`} className="mt-3 inline-flex rounded-full bg-brand-tint px-3 py-1.5 text-xs font-semibold text-[#07213E] hover:bg-brand/15">{ticket.validation_status === 'merged' ? 'Digabung ke' : 'Lanjutan dari'} <span className="code-ticket ml-1">{ticket.parent_ticket_number}</span></Link>}</div>
         <div className="flex flex-col items-end gap-2"><StatusBadge status={ticket.status} />{ticket.overdue && <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">Overdue SLA</span>}</div>
       </div>
       <div className="grid gap-5 border-b border-slate-100 py-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -143,11 +143,30 @@ export default function TicketDetail() {
         {ticket.ticket_type === 'issue' && <Info label="Nama aset" value={ticket.nama_aset} />}
         <Info label="Prioritas" value={ticket.priority} />
         <Info label="PIC" value={ticket.assigned_name || 'Belum ditugaskan'} />
-        <Info label="Batas SLA" value={ticket.due_at ? new Date(ticket.due_at).toLocaleString('id-ID') : '—'} tabular />
+        <Info label="Batas SLA" value={ticket.due_at ? new Date(ticket.due_at).toLocaleString('id-ID') : 'Tidak tersedia'} tabular />
       </div>
       <div className="border-b border-slate-100 py-6"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{ticket.ticket_type === 'request' ? 'Detail permintaan' : 'Deskripsi gangguan'}</p><p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-700">{description || 'Tidak ada deskripsi.'}</p>
         {unthreadedAttachments.length > 0 && <AttachmentList items={unthreadedAttachments} onDownload={downloadAttachment} />}
       </div>
+      {ticket.follow_up_tickets?.length > 0 && <section className="border-b border-slate-100 py-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-[#07213E]">Tiket Lanjutan</h2>
+          <span className="num-tabular text-xs font-medium text-slate-500">{ticket.follow_up_tickets.length} tiket</span>
+        </div>
+        <div className="divide-y divide-slate-100">
+          {ticket.follow_up_tickets.map((child) => <Link key={child.id} to={`/tickets/${child.id}`} className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-slate-50">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="code-ticket shrink-0 text-xs text-[#07213E]">{child.ticket_number}</span>
+              <span className="truncate text-sm font-medium text-ink">{child.subject}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              <StatusBadge status={child.status} />
+              <time className="num-tabular text-xs text-slate-500">{new Date(child.created_at).toLocaleDateString('id-ID')}</time>
+            </div>
+          </Link>)}
+        </div>
+      </section>}
+      {isAdmin && ticket.merged_tickets_count > 0 && <p className="num-tabular border-b border-slate-100 py-3 text-xs text-slate-500">{ticket.merged_tickets_count} pengajuan duplikat digabung ke tiket ini.</p>}
       {isStaff && <form onSubmit={saveUpdates} className="my-6 grid gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
         <h2 className="section-title sm:col-span-2 lg:col-span-3">Kelola tiket</h2>
         {updateError && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 sm:col-span-2 lg:col-span-3">{updateError}</div>}
@@ -172,7 +191,7 @@ export default function TicketDetail() {
       <section className="border-b border-slate-100 py-6">
         <div className="mb-4"><h2 className="section-title">Percakapan</h2><p className="mt-1 text-xs text-slate-500">Balasan diurutkan dari yang paling awal.</p></div>
         <div className="space-y-3">
-          {comments.map((comment) => <article key={comment.id} className={`rounded-xl border p-4 ${comment.is_internal ? 'border-amber-200 bg-amber-50/70' : 'border-slate-200/80 bg-slate-50/60'}`}>
+          {comments.map((comment) => <article key={comment.id} className={`border-l-4 px-4 py-3 ${comment.is_internal ? 'border-amber-500 bg-amber-50/70' : 'border-slate-300 bg-slate-50/60'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2"><p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">{comment.author_name}<span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${comment.author_type === 'reporter' ? 'bg-brand text-white' : 'bg-brand-gold text-brand'}`}>{comment.author_type === 'reporter' ? 'Pelapor' : 'Tim Helpdesk IT'}</span>{comment.is_internal && <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">Internal note</span>}</p><time className="num-tabular text-xs text-slate-500">{new Date(comment.created_at).toLocaleString('id-ID')}</time></div>
             <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{comment.body}</p>
             <AttachmentList items={attachments.filter((item) => String(item.comment_id) === String(comment.id))} onDownload={downloadAttachment} />
@@ -184,7 +203,7 @@ export default function TicketDetail() {
           {notice && <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
           <label className="field-label">Tulis balasan<textarea className="field-input min-h-24 resize-y" maxLength={10000} value={commentBody} onChange={(e) => setCommentBody(e.target.value)} placeholder="Tambahkan informasi atau balasan..." /></label>
           {isStaff && <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={internalNote} onChange={(e) => setInternalNote(e.target.checked)} /> Internal note (hanya terlihat oleh petugas)</label>}
-          <div className="flex flex-wrap items-center justify-between gap-3"><label className="text-sm text-slate-700">Lampiran<input ref={fileInputRef} className="ml-2 max-w-56 text-xs" type="file" accept={fileTypes} onChange={(e) => setCommentFile(e.target.files?.[0] || null)} /><span className="ml-2 text-xs text-slate-500">maks. 5 MB</span></label><button disabled={busy} className="primary-button">{busy ? <Loader2 size={16} /> : <Send size={16} />}{busy ? 'Mengirim...' : 'Kirim balasan'}</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><label className="field-label">Lampiran<input ref={fileInputRef} className="ml-2 max-w-56 text-xs" type="file" accept={fileTypes} onChange={(e) => setCommentFile(e.target.files?.[0] || null)} /><span className="ml-2 text-xs font-normal text-slate-600">Maksimal 5 MB</span></label><button disabled={busy} className="primary-button">{busy ? <Loader2 size={16} /> : <Send size={16} />}{busy ? 'Mengirim...' : 'Kirim Balasan'}</button></div>
         </form>
       </section>
 
@@ -202,7 +221,7 @@ export default function TicketDetail() {
   </div>;
 }
 
-function Info({ label, value, tabular = false }) { return <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p><p className={`mt-2 text-sm font-medium text-ink ${tabular ? 'num-tabular' : ''}`}>{value || '—'}</p></div>; }
+function Info({ label, value, tabular = false }) { return <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-600">{label}</p><p className={`mt-2 text-sm font-medium text-ink ${tabular ? 'num-tabular' : ''}`}>{value || 'Tidak tersedia'}</p></div>; }
 
 function AttachmentList({ items, onDownload }) {
   if (!items.length) return null;
